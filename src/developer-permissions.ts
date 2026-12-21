@@ -25,6 +25,7 @@ export const developerPermissionCatalog = [
   { code: 'can_query_clickhouse', description: 'Run analytics queries; backend table and row scoping still applies.' },
   { code: 'can_read_distinct_engine_annotations', description: 'List the existing game engine names.' },
   { code: 'can_read_owned_game_change_requests', description: 'List or read game-change requests for a game belonging to the current user or team.' },
+  { code: 'can_read_owned_game_errors', description: 'Read realtime errors and error analytics for owned games.' },
   { code: 'can_read_owned_game_events', description: 'List event definitions and funnels for a game belonging to the current user or team.' },
   { code: 'can_read_owned_games', description: 'List or read games belonging to the current user or team.' },
   { code: 'can_read_owned_marketing_assets', description: 'Read and download Media Kit assets for a game belonging to the current user or team.' },
@@ -33,7 +34,7 @@ export const developerPermissionCatalog = [
   { code: 'can_read_owned_player_fit_tests', description: 'List or read Player Fit tests for a game belonging to the current user or team.' },
   { code: 'can_read_owned_playtest_recordings', description: 'List, read, archive, restore, or mark watched Playtest recordings for a game belonging to the current user or team.' },
   { code: 'can_read_owned_reviews', description: 'List or read reviews for a game belonging to the current user or team.' },
-  { code: 'can_read_owned_versions', description: 'Read versions and their realtime error metrics for games belonging to the current user or team.' },
+  { code: 'can_read_owned_versions', description: 'Read versions for games belonging to the current user or team.' },
   { code: 'can_read_self', description: 'Read the authenticated user, team relationship, and effective permission metadata.' }
 ] as const
 

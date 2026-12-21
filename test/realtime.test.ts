@@ -185,7 +185,7 @@ void test('realtime structured help documents service shapes, resource permissio
     const document = helpDocument(['realtime', metric]) as Record<string, any>
     assert.equal(document.output_schema.shape.metrics, 'Object keyed by requested game or version IDs.')
     assert.equal(document.output_schema.shape.data, undefined)
-    assert.deepEqual(document.permission_codes, [metric === 'errors' ? 'can_read_owned_versions' : 'can_read_owned_games'])
+    assert.deepEqual(document.permission_codes, metric === 'errors' ? ['can_read_owned_versions', 'can_read_owned_game_errors'] : ['can_read_owned_games'])
   }
   const c2p = helpDocument(['realtime', 'c2p']) as Record<string, any>
   assert.match(c2p.behavior.join(' '), /preserved as null/)

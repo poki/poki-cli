@@ -49,6 +49,7 @@ export interface TableDefinition {
   grain_fields: string[]
   population: string
   top_level: boolean
+  additional_permission?: 'can_read_owned_game_errors'
   join_on?: string
   field_terminology?: FieldTerminology
   columns: ColumnDefinition[]
@@ -300,6 +301,7 @@ export const tableCatalog: TableDefinition[] = [
   },
   {
     name: 'dbt_p4d_game_errors_per_gameplay',
+    additional_permission: 'can_read_owned_game_errors',
     description: 'Hourly JavaScript error occurrences grouped by gameplay and execution environment. Each row identifies one error within one gameplay.',
     grain: 'One row per hour, game, version, environment, error fingerprint, and gameplay.',
     grain_fields: ['date_hour', 'p4d_game_id', 'p4d_game_version_id', 'team_id', 'engine', 'engine_version', 'browser_name', 'browser_version', 'device_category', 'error_name', 'error_message', 'error_id', 'gameplay_id'],
@@ -328,6 +330,7 @@ export const tableCatalog: TableDefinition[] = [
   },
   {
     name: 'dbt_p4d_game_errors_gameplays',
+    additional_permission: 'can_read_owned_game_errors',
     description: 'Hourly gameplay totals by game version and environment, intended as denominators for error-impact calculations.',
     grain: 'One row per hour, game, version, engine, browser, device category, and team.',
     grain_fields: ['date_hour', 'p4d_game_id', 'p4d_game_version_id', 'team_id', 'engine', 'browser_name', 'browser_version', 'device_category'],
@@ -347,6 +350,7 @@ export const tableCatalog: TableDefinition[] = [
   },
   {
     name: 'dbt_p4d_game_new_high_impact_errors',
+    additional_permission: 'can_read_owned_game_errors',
     description: 'Errors not seen for the same game in the prior seven days that affect at least 10% of at least 500 daily gameplays.',
     grain: 'One row per date, game, and new high-impact error fingerprint.',
     grain_fields: ['date', 'p4d_game_id', 'team_id', 'error_id'],
