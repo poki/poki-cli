@@ -18,6 +18,8 @@ void test('server collection capabilities stay pinned', () => {
     playtests: { filter: true, sort: false, pagination: false },
     playerFitTests: { filter: true, sort: false, pagination: false },
     reviews: { filter: true, sort: true, pagination: true },
+    chatSuggestions: { filter: false, sort: true, pagination: true },
+    chatSuggestionRequests: { filter: false, sort: true, pagination: true },
     gameChangeRequests: { filter: true, sort: true, pagination: true },
     gameEvents: { filter: false, sort: true, pagination: true },
     gameEventFunnels: { filter: false, sort: true, pagination: true },

@@ -26,6 +26,7 @@ import { addAudienceCommandSpecs } from './command-groups/audiences'
 import { addLimitCommandSpecs } from './command-groups/limits'
 import { addAuthCommandSpecs } from './command-groups/auth'
 import { addDataCommandSpecs } from './command-groups/data'
+import { addChatSuggestionCommandSpecs } from './command-groups/chat-suggestions'
 import { addGameChangeRequestCommandSpecs } from './command-groups/game-change-requests'
 import { addGameEventFunnelCommandSpecs } from './command-groups/game-event-funnels'
 import { addGameEventCommandSpecs } from './command-groups/game-events'
@@ -329,14 +330,13 @@ add({
   path: [],
   summary: 'Manage Poki resources and analytics.',
   behavior: [
-    'Discovery: poki help --all, poki help --search TEXT. Topics: poki help permissions, formats, shapes, workflows, updates.',
     'Game-scoped commands use project game_id or --game.',
-    'Output defaults to TOON; --format json selects minified JSON. See poki help formats. JSON input is always accepted.',
-    'API resource mutations support --dry-run, which proves local input validation only unless a command explicitly reports additional checks. Destructive and non-atomic operations require --yes. Analytics --validate-only likewise checks local structure without claiming deployed-API validity.',
+    'Output defaults to TOON. Use --format json for minified JSON. JSON input is always accepted.',
+    '--dry-run previews mutations. It and analytics --validate-only check local inputs unless stated otherwise. Destructive and non-atomic operations require --yes.',
     'risk values: offline (no network), read_only (reads remote state), local_write (writes only local files), mutation, destructive, non_atomic.',
-    'List --all operations fail if an internal safety ceiling prevents proving completeness. Explicit --max-pages or --max-items opts into a successful bounded result with truncation metadata.',
+    'List --all requires completeness unless --max-pages or --max-items explicitly allows truncation. Check meta.truncated.',
     'Only init, auth, and deprecated upload are cross-release compatible. Pin an exact version otherwise.',
-    'Structured errors set retryable and retry_after. Transient read failures are retryable; mutation failures are not unless the command explicitly documents the request as retry-safe.',
+    'Check retryable and retry_after on errors. Retry transient reads only. Never replay uncertain mutations.',
     `Analytics dates use ${ANALYTICS_TIME_ZONE}; non-data API endpoints use ${RESOURCE_API_TIME_ZONE}; player-feedback-questions date flags are UTC calendar dates.`,
     `Environment: POKI_API_TIMEOUT_MS accepts an ${TIMEOUT_MILLISECONDS_RANGE} and sets the default API plus auth exchange/refresh request timeout (it also raises or lowers the ${String(DEFAULT_UPLOAD_TIMEOUT_MS)} ms upload default); POKI_UPLOAD_TOKEN authenticates only the legacy poki upload command.`,
     'Credentials use auth.json below an absolute XDG_CONFIG_HOME or LOCALAPPDATA, falling back to ~/.config/poki.'
@@ -389,6 +389,7 @@ addPlaytestRecordingCommandSpecs(commandSpecBuilder)
 addPlaytestRequestCommandSpecs(commandSpecBuilder)
 addPlayerFitTestCommandSpecs(commandSpecBuilder)
 addReviewCommandSpecs(commandSpecBuilder)
+addChatSuggestionCommandSpecs(commandSpecBuilder)
 addGameChangeRequestCommandSpecs(commandSpecBuilder)
 
 addGameEventCommandSpecs(commandSpecBuilder)

@@ -19,6 +19,8 @@ export const resourceSummaryFields: Record<ResourceListKind, readonly string[]> 
   'playtest-requests': ['type', 'id', 'game_id', 'version_id', 'recordings', 'device_categories', 'orientation', 'created_at'],
   'player-fit-tests': ['type', 'id', 'game_id', 'version_id', 'status', 'pageviews', 'started', 'target_gameplays', 'engagement', 'stopped_at', 'created_at'],
   reviews: ['type', 'id', 'version', 'status', 'queue_time', 'seen_by_developer', 'report_submitted_at', 'created_by', 'created_at'],
+  'chat-suggestions': ['type', 'id', 'gameId', 'translations', 'yesterdayUses', 'last7DaysUses'],
+  'chat-suggestion-requests': ['type', 'id', 'game_id', 'status', 'personal_message', 'created_by', 'reviewed_by', 'created_at'],
   'game-change-requests': ['type', 'id', 'game_id', 'game', 'status', 'title', 'thumbnail_url', 'created_by', 'reviewed_by', 'created_at'],
   'game-events': ['type', 'id', 'game_id', 'category', 'action', 'label', 'description', 'enabled', 'include_in_funnel', 'created_at', 'updated_at'],
   'game-event-funnels': ['type', 'id', 'game_id', 'team_id', 'title', 'created_by_id', 'created_at', 'updated_at'],

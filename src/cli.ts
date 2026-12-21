@@ -10,6 +10,7 @@ import { registerAudienceCommands } from './commands/audiences'
 import { registerDataCommands } from './commands/data'
 import { registerLimitCommands } from './commands/limits'
 import { registerDiscoveryCommands } from './commands/discovery'
+import { registerChatSuggestionCommands } from './commands/chat-suggestions'
 import { registerGameChangeRequestCommands } from './commands/game-change-requests'
 import { registerGameEventCommands } from './commands/game-events'
 import { registerGameCommands } from './commands/games'
@@ -306,6 +307,7 @@ export function registerRootCommands (cli: Argv, api: ApiClient, inspector = new
   cli = registerPlaytestRequestCommands(cli, api)
   cli = registerPlayerFitTestCommands(cli, api)
   cli = registerReviewCommands(cli, api)
+  cli = registerChatSuggestionCommands(cli, api)
   cli = registerGameChangeRequestCommands(cli, api)
   cli = registerGameEventCommands(cli, api)
   cli = registerPlayerFeedbackQuestionCommands(cli, api)

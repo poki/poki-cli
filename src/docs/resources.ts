@@ -351,6 +351,41 @@ export const reviewsDocumentation: ResourceDocumentation = {
   ]
 }
 
+export const chatSuggestionsDocumentation: ResourceDocumentation = {
+  command: 'chat-suggestions',
+  resource: 'game_chat_suggestions',
+  fields: [
+    field('type', 'string', 'read-only', 'JSON:API resource type.'),
+    field('id', 'string', 'read-only', 'Published suggestion ID.'),
+    field('gameId', 'string|null', 'read-only', 'Game ID or null for a shared suggestion.'),
+    field('translations', 'object', 'read-only', 'Text by language code (en, es, pt).'),
+    field('yesterdayUses', 'integer', 'read-only', 'Uses in this game yesterday.'),
+    field('last7DaysUses', 'integer', 'read-only', 'Uses in this game over the last seven days.'),
+    field('createdAt', 'timestamp', 'read-only', 'Creation time in UTC.'),
+    field('updatedAt', 'timestamp', 'read-only', 'Last update in UTC.')
+  ],
+  references: [{ title: 'Poki for Developers', url: 'https://sdk.poki.com/p4d' }]
+}
+
+export const chatSuggestionRequestsDocumentation: ResourceDocumentation = {
+  command: 'chat-suggestion-requests',
+  resource: 'game_chat_suggestion_requests',
+  fields: [
+    field('type', 'string', 'read-only', 'JSON:API resource type.'),
+    field('id', 'string', 'read-only', 'Suggestion request ID.'),
+    field('game_id', 'string', 'read-only', 'Game receiving the suggestions.'),
+    field('status', 'string', 'read-only', 'Pending, approved or rejected. Approval may include only some sentences.'),
+    field('sentences', 'array<object>', 'create-only', 'One to 100 entries with translations for en, es and pt. Responses may include excluded and the published suggestion_id for each entry.'),
+    field('personal_message', 'string', 'read-only', 'Reason for rejection when supplied.'),
+    field('game', 'game relationship', 'read-only', 'Game included on list responses.', ['games']),
+    field('created_by', 'user relationship', 'read-only', 'Developer who requested the suggestions.', ['users']),
+    field('reviewed_by', 'user relationship|null', 'read-only', 'Reviewer when available.', ['users']),
+    field('created_at', 'timestamp', 'read-only', 'Submission time in UTC.'),
+    field('updated_at', 'timestamp', 'read-only', 'Last update in UTC.')
+  ],
+  references: [{ title: 'Poki for Developers', url: 'https://sdk.poki.com/p4d' }]
+}
+
 export const gameChangeRequestsDocumentation: ResourceDocumentation = {
   command: 'game-change-requests',
   resource: 'game change request',
@@ -613,6 +648,8 @@ export const resourceDocumentationRegistry = [
   { kind: 'playtest-requests', apiType: 'playtest_requests', documentation: playtestRequestsDocumentation },
   { kind: 'player-fit-tests', apiType: 'player_fit_tests', documentation: playerFitTestsDocumentation },
   { kind: 'reviews', apiType: 'reviews', documentation: reviewsDocumentation },
+  { kind: 'chat-suggestions', apiType: 'game_chat_suggestions', documentation: chatSuggestionsDocumentation },
+  { kind: 'chat-suggestion-requests', apiType: 'game_chat_suggestion_requests', documentation: chatSuggestionRequestsDocumentation },
   { kind: 'game-change-requests', apiType: 'game_change_requests', documentation: gameChangeRequestsDocumentation },
   { kind: 'game-events', apiType: 'game_events', documentation: gameEventsDocumentation },
   { kind: 'game-event-funnels', apiType: 'game_event_funnels', documentation: gameEventFunnelsDocumentation },
