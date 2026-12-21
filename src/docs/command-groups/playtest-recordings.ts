@@ -22,6 +22,14 @@ export function addPlaytestRecordingCommandSpecs ({ apiAction, argument, collect
       examples: [example('poki playtest-recordings skip-assessment RECORDING_ID --dry-run', 'Preview the one-way assessment decision.')]
     }
   )
+  apiAction(['playtest-recordings', 'archive-all'], 'Archive all visible completed recordings for a game.', { method: 'POST', path: '/games/:gameID/@archive-playtest-recordings', contacts_api: true }, ['can_read_owned_playtest_recordings'], {
+    options: [gameOption, ...requestMutationOptions],
+    risk: 'destructive',
+    destructive: true,
+    behavior: ['Requires --yes unless previewing with --dry-run. The server returns no count. Restore individual recordings with unarchive.'],
+    side_effects: ['Archives all visible done recordings across all versions. Pending, encoding and already archived recordings are unchanged.'],
+    examples: [example('poki playtest-recordings archive-all --dry-run', 'Check the target game before archiving.')]
+  })
   for (const actionName of ['archive', 'unarchive', 'watch'] as const) {
     apiAction(['playtest-recordings', actionName], `${actionName[0].toUpperCase()}${actionName.slice(1)} a recording.`, { method: 'POST', path: `/games/:gameID/playtest-recordings/:recordingID/@${actionName}`, contacts_api: true }, ['can_read_owned_playtest_recordings'], { arguments: [argument('recording-id', 'Recording ID.')], options: [gameOption, ...requestMutationOptions], missing_input: 'a recording ID', ...(actionName === 'watch' ? { behavior: ['The backend exposes no inverse unwatch operation.'] } : {}) })
   }

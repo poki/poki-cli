@@ -63,3 +63,15 @@ for (const spec of destructiveSpecs) {
     }
   })
 }
+
+void test('archive-all sends one game-wide action and handles an empty response', async t => {
+  const requests: string[] = []
+  const { env } = await apiHarness(t, (req, res) => {
+    requests.push(String(req.method) + ' ' + String(req.url))
+    res.writeHead(204).end()
+  }, 'archive-all')
+  const result = await runCli(['playtest-recordings', 'archive-all', '--game', 'g', '--yes', '--format', 'json'], { env })
+  assert.equal(result.code, 0, result.stderr)
+  assert.deepEqual(requests, ['POST /games/g/@archive-playtest-recordings'])
+  assert.deepEqual(JSON.parse(result.stdout).data, { game_id: 'g', archived_all_completed: true })
+})

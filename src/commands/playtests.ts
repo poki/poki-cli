@@ -241,6 +241,16 @@ export function registerPlaytestCommands (yargs: Argv, api: ApiClient): Argv {
       const body = jsonApiDocument('playtest_recordings', attributes, id)
       await renderMutation(api, argv, { method: 'PATCH', path: recordingPath(argv.game, id), body, expected: { type: 'playtest_recordings', id }, behavior: { destructive: true, sideEffects: ['Clears assessment tags and permanently records that assessment was skipped.'] }, action: { result: { id, ...attributes }, preferResponse: true } })
     })
+    .command('archive-all', 'Archive every visible completed recording for a game', archive => withGameActionOptions(archive, projectGameId, 'Game whose recordings to archive', { destructive: true }), async argv => {
+      requireConfirmation(argv, 'Archiving all completed playtest recordings')
+      await renderMutation(api, argv, {
+        method: 'POST',
+        path: gamePath(argv.game) + '/@archive-playtest-recordings',
+        expected: { type: 'games', id: String(argv.game) },
+        behavior: { destructive: true, sideEffects: ['Archives all visible completed recordings across every version of the game.'] },
+        action: { result: { game_id: argv.game, archived_all_completed: true } }
+      })
+    })
     .command('archive <recording-id>', 'Archive a recording', archive => withGameActionOptions(archive, projectGameId, 'Game that owns the recording')
       .positional('recording-id', { describe: 'Playtest recording ID', type: 'string', demandOption: true }), async argv => {
       const id = String(argv.recordingId)
@@ -256,5 +266,5 @@ export function registerPlaytestCommands (yargs: Argv, api: ApiClient): Argv {
       const id = String(argv.recordingId)
       await renderMutation(api, argv, { method: 'POST', path: recordingPath(argv.game, id, '/@watch'), expected: { type: 'playtest_recordings', id }, behavior: { sideEffects: ['Marks the recording watched for the current user.'] }, action: { result: { id, watched: true } } })
     })
-    .demandCommand(1, 'Choose playtest-recordings list, get, update, skip-assessment, archive, unarchive, or watch.'), () => {})
+    .demandCommand(1, 'Choose playtest-recordings list, get, update, skip-assessment, archive, archive-all, unarchive, or watch.'), () => {})
 }
