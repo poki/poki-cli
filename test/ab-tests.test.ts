@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 
+import { commandSpec } from '../src/docs/commands'
 import { apiHarness, jsonApi, requestBody, runCli, temporaryDirectory } from './helpers'
 
 void test('A/B commands expose offline help, previews, and validation without permission discovery', async () => {
@@ -139,4 +140,14 @@ void test('A/B content rules are delegated to the backend and validation errors 
     assert.deepEqual(received.at(-1), JSON.parse(preview.stdout).request.body)
   }
   assert.equal(received.length, 2)
+})
+
+void test('A/B help distinguishes Live Test eligibility and pending cancellation', () => {
+  for (const group of ['game-ab-tests', 'thumbnail-ab-tests']) {
+    assert.match(commandSpec([group, 'stop'])?.behavior?.join(' ') ?? '', /active and pending/)
+    for (const action of ['create', 'start']) {
+      const behavior = commandSpec([group, action])?.behavior?.join(' ') ?? ''
+      assert.equal(behavior.includes('Live Test'), group === 'thumbnail-ab-tests')
+    }
+  }
 })
