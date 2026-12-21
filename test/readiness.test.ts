@@ -306,3 +306,22 @@ void test('readiness rejects an unreadable moderation status', async t => {
   assert.match(result.stderr, /INVALID_API_RESPONSE/)
   assert.match(result.stderr, /games.content_moderation_status/)
 })
+
+void test('Live Test activation is limited to owned games in either Live Test release', () => {
+  const game = { id: 'g', team_id: 't', content_moderation_status: 'pass', versions: [{ id: 'v', state: 'done' }] }
+  const activation = (release: string, team = 't', overrides = {}): { status: string, candidate_version_ids: string[] } => {
+    const report = gameReadiness({ ...game, content_metadata: { release_status: release }, ...overrides },
+      { id: 'u', team_id: team }, ['can_activate_owned_live_test_versions'])
+    return (report.operations as Record<string, { status: string, candidate_version_ids: string[] }>).versions_activate
+  }
+  for (const release of ['live-test', 'live-test-with-content-restrictions']) {
+    assert.equal(activation(release).status, 'ready')
+    assert.deepEqual(activation(release).candidate_version_ids, ['v'])
+    assert.equal(activation(release, 'other').status, 'blocked')
+    assert.equal(activation(release, 'other', { uploader_id: 'u' }).status, 'ready')
+    assert.equal(activation(release, 't', { content_moderation_status: 'pending' }).status, 'blocked')
+    assert.equal(activation(release, 't', { tracks: [{}, {}] }).status, 'blocked')
+  }
+  assert.equal(activation('10k-test').status, 'blocked')
+  assert.equal(activation('full-release', 't', { approved: true }).status, 'blocked')
+})

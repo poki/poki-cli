@@ -81,7 +81,7 @@ void test('multi-request command contracts include every route and conditional p
     {
       path: ['versions', 'activate'],
       network: ['GET /games/:gameID', 'PATCH /games/:gameID'],
-      permissions: ['can_read_owned_games', 'can_edit_owned_game_tracks', 'can_activate_approved_versions']
+      permissions: ['can_read_owned_games', 'can_edit_owned_game_tracks', 'can_activate_owned_live_test_versions', 'can_activate_approved_versions']
     },
     {
       path: ['playtest-requests', 'create'],

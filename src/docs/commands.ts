@@ -773,6 +773,7 @@ export function workflowsDocument (): Record<string, unknown> {
       steps: [
         'poki versions upload --label "..." --wait creates the version and blocks until processing reaches done or error (drop --wait to poll manually).',
         'Without --wait: poll poki versions get VERSION_ID until state is done (enum documented at poki versions field state); suggested interval 10-30 seconds with a deadline.',
+        'Check poki games readiness first. Skip the review steps when you have direct track editing permission or can_activate_owned_live_test_versions during Live Test.',
         'poki reviews request --version VERSION_ID --developer-notes "..." — the server requires an approved game and version state done.',
         'Poll poki reviews list --version VERSION_ID until the review status is approved; approval is a human backend workflow and can take days, so use a long explicit deadline and preserve the last status so polling can be resumed.',
         'poki games readiness reports current backend blockers and candidate versions without applying dashboard-only eligibility.',
