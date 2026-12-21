@@ -12,6 +12,7 @@ import { registerLimitCommands } from './commands/limits'
 import { registerDiscoveryCommands } from './commands/discovery'
 import { registerChatSuggestionCommands } from './commands/chat-suggestions'
 import { registerGameChangeRequestCommands } from './commands/game-change-requests'
+import { registerGitHubBuildCommands } from './commands/github-builds'
 import { registerGameEventCommands } from './commands/game-events'
 import { registerGameCommands } from './commands/games'
 import { registerNetlibLobbyCommands } from './commands/netlib-lobbies'
@@ -309,6 +310,7 @@ export function registerRootCommands (cli: Argv, api: ApiClient, inspector = new
   cli = registerReviewCommands(cli, api)
   cli = registerChatSuggestionCommands(cli, api)
   cli = registerGameChangeRequestCommands(cli, api)
+  cli = registerGitHubBuildCommands(cli, api)
   cli = registerGameEventCommands(cli, api)
   cli = registerPlayerFeedbackQuestionCommands(cli, api)
   cli = registerNetlibLobbyCommands(cli, api)
