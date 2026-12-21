@@ -46,3 +46,10 @@ void test('categories list requires authentication', async () => {
   assert.equal(result.code, 3, result.stderr)
   assert.match(result.stderr, /AUTH_REQUIRED/)
 })
+
+void test('game category edits reject malformed IDs and the main genre in additional categories', async () => {
+  for (const data of [{ genre: '1' }, { genre: 1, categories: '2,1' }, { categories: 'Racing' }, { categories: [1, 2] }]) {
+    const result = await runCli(['games', 'update', 'g', '--data', JSON.stringify(data), '--dry-run'])
+    assert.equal(result.code, 2, result.stderr)
+  }
+})

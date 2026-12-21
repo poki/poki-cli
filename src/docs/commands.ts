@@ -198,7 +198,6 @@ const bundledProvenance = {
 
 const specs: CommandSpec[] = []
 
-const CATEGORY_NAME_DISCOVERY = 'Discover current category titles with poki categories list; numeric IDs are only for Playtest and Player Fit targeting.'
 const TESTING_AUDIENCE_DISCOVERY = 'Discover targetable bundled IDs with poki audiences list --testing-only.'
 // Shared by the commands that emulate a singular GET over a filtered
 // collection request.
@@ -304,7 +303,6 @@ const commandSpecBuilder: CommandSpecBuilder = {
   add,
   apiAction,
   argument,
-  categoryNameDiscovery: CATEGORY_NAME_DISCOVERY,
   collectionGetBehavior: COLLECTION_GET_BEHAVIOR,
   dataOption,
   downloadRequestOptions,
@@ -795,7 +793,7 @@ export function workflowsDocument (): Record<string, unknown> {
       version_id: 'poki versions list.',
       event_keys: "Query dbt_p4d_game_events_funnel_v2.event and pass each value verbatim to --event. Communicate keys in frontend terms as Category^What^Action; the analytics model builds that order from backend fields category^action^label. The empty frontend Action form still ends in '^'.",
       funnel_hashes: 'Query dbt_p4d_game_events_funnel_v2.event_hash through toString, or through groupUniqArray(toString(event_hash)) for distinct values. Reuse the emitted decimal strings verbatim in ["prefix_hashes", "has_any_int64", ["..."]]; signed 64-bit hashes can exceed JavaScript safe-integer precision, so never parse or write them as numbers.',
-      category_names: 'For games suggested-category, use title values from poki categories list.',
+      game_categories: 'For games update, choose --genre and --category IDs from poki categories list.',
       category_ids: 'For Playtest and Player Fit targeting, use numeric IDs from poki audiences list --testing-only.'
     },
     reporting: {

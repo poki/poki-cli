@@ -24,7 +24,7 @@ export function registerAudienceCommands (yargs: Argv): Argv {
           mutation_backend_authoritative: true,
           refresh_requires_cli_update: true,
           usage: {
-            games: '--suggested-category NAME',
+            games: '--genre ID --category ID',
             playtest_requests: '--category ID',
             player_fit_tests: '--category ID'
           }
