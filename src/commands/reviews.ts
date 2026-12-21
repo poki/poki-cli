@@ -69,7 +69,7 @@ export function registerReviewCommands (yargs: Argv, api: ApiClient): Argv {
       validateReviewUpdate(data)
       const path = reviewPath(argv.game, argv.version)
       const body = jsonApiDocument('reviews', data)
-      await renderMutation(api, argv, { method: 'POST', path, body, expected: { type: 'reviews' }, behavior: { sideEffects: ['Queues QA and notifies game watchers.'] } })
+      await renderMutation(api, argv, { method: 'POST', path, body, expected: { type: 'reviews' }, behavior: { sideEffects: ['Queues QA and notifies game watchers. Replaces a pending review of a different version of this game, retaining its queue time.'] } })
     })
     .command('update <version-id> <review-id>', 'Update developer notes or mark a review response seen', update => withGameMutationOptions(withDataOption(update, 'JSON or TOON object containing developer_notes and/or seen_by_developer'), projectGameId, 'Parent game ID')
       .positional('version-id', { describe: 'Version ID', type: 'string', demandOption: true })
