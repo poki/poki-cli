@@ -33,6 +33,7 @@ const createInput = mutationInputFields({
   appleStoreUrl: 'apple_store_url',
   steamUrl: 'steam_url',
   thumbnailAbTestId: 'thumbnail_ab_test_id',
+  animatedThumbnailUploadId: 'animated_thumbnail_upload_id',
   thumbnailFile: 'thumbnail',
   customContentSecurityPolicy: 'custom_content_security_policy',
   cspReason: 'custom_content_security_policy_reasons'
@@ -102,6 +103,7 @@ export function registerGameChangeRequestCommands (yargs: Argv, api: ApiClient):
       .option('apple-store-url', { describe: 'Apple App Store app URL, at most 2000 characters; empty string clears it', type: 'string' })
       .option('steam-url', { describe: 'Steam app URL, at most 2000 characters; empty string clears it', type: 'string' })
       .option('thumbnail-ab-test-id', { describe: 'Use the winning thumbnail from a completed A/B test; cannot combine with other changes', type: 'string' })
+      .option('animated-thumbnail-upload-id', { describe: 'Submit a video from animated-thumbnails upload as a separate change', type: 'string' })
       .option('thumbnail-file', { describe: 'Image file encoded to the API thumbnail field as base64', type: 'string' })
       .option('custom-content-security-policy', { describe: 'Requested CSP string, at most 1024 characters; use an empty string to remove the custom CSP', type: 'string' })
       .option('csp-reason', { describe: 'CSP source and reason in source=reason form; repeatable; each reason is at most 200 characters', type: 'array', string: true }), async argv => {
@@ -114,6 +116,7 @@ export function registerGameChangeRequestCommands (yargs: Argv, api: ApiClient):
           ...(argv.playStoreUrl === undefined ? {} : { play_store_url: argv.playStoreUrl }),
           ...(argv.appleStoreUrl === undefined ? {} : { apple_store_url: argv.appleStoreUrl }),
           ...(argv.steamUrl === undefined ? {} : { steam_url: argv.steamUrl }),
+          ...(argv.animatedThumbnailUploadId === undefined ? {} : { animated_thumbnail_upload_id: argv.animatedThumbnailUploadId }),
           ...(argv.thumbnailAbTestId === undefined ? {} : { thumbnail_ab_test_id: argv.thumbnailAbTestId }),
           ...(argv.title === undefined ? {} : { title: argv.title }),
           ...(thumbnail === undefined ? {} : { thumbnail: thumbnail.value }),
@@ -124,6 +127,10 @@ export function registerGameChangeRequestCommands (yargs: Argv, api: ApiClient):
       requireChanges(data)
       for (const field of ['title', 'thumbnail', 'custom_content_security_policy', 'play_store_url', 'apple_store_url', 'steam_url', 'thumbnail_ab_test_id']) {
         if (data[field] !== undefined && typeof data[field] !== 'string') throw inputError(`${field} must be a string.`)
+      }
+      const upload = data.animated_thumbnail_upload_id
+      if (upload !== undefined && (typeof upload !== 'string' || upload.trim() === '' || Object.keys(data).length !== 1)) {
+        throw inputError('animated_thumbnail_upload_id must be a nonempty string and the only change.')
       }
       if (typeof data.thumbnail === 'string') {
         const encoded = data.thumbnail.replace(/[\r\n]/g, '')
@@ -153,7 +160,10 @@ export function registerGameChangeRequestCommands (yargs: Argv, api: ApiClient):
             value_omitted: true
           }
         })
-      await renderMutation(api, argv, { method: 'POST', path, body, previewBody, expected: { type: 'game_change_requests' }, behavior: { sideEffects: ['May create an approval request or apply eligible game changes immediately.'] } })
+      const effect = upload === undefined
+        ? 'May create an approval request or apply eligible game changes immediately.'
+        : 'Submits the video for processing before review or automatic application.'
+      await renderMutation(api, argv, { method: 'POST', path, body, previewBody, expected: { type: 'game_change_requests' }, behavior: { sideEffects: [effect] } })
     })
     .command('cancel <request-id>', 'Cancel your own pending game change request', cancel => withGameMutationOptions(cancel, projectGameId, 'Game that owns the request', { destructive: true })
       .positional('request-id', { describe: 'Pending request ID created by the current user', type: 'string', demandOption: true }), async argv => {

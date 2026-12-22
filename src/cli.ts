@@ -11,6 +11,7 @@ import { registerDataCommands } from './commands/data'
 import { registerLimitCommands } from './commands/limits'
 import { registerDiscoveryCommands } from './commands/discovery'
 import { registerChatSuggestionCommands } from './commands/chat-suggestions'
+import { registerAnimatedThumbnailCommands } from './commands/animated-thumbnails'
 import { registerGameChangeRequestCommands } from './commands/game-change-requests'
 import { registerGitHubBuildCommands } from './commands/github-builds'
 import { registerGameEventCommands } from './commands/game-events'
@@ -310,6 +311,7 @@ export function registerRootCommands (cli: Argv, api: ApiClient, inspector = new
   cli = registerReviewCommands(cli, api)
   cli = registerChatSuggestionCommands(cli, api)
   cli = registerGameChangeRequestCommands(cli, api)
+  cli = registerAnimatedThumbnailCommands(cli, api)
   cli = registerGitHubBuildCommands(cli, api)
   cli = registerGameEventCommands(cli, api)
   cli = registerPlayerFeedbackQuestionCommands(cli, api)

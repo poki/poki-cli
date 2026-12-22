@@ -27,6 +27,7 @@ import { addLimitCommandSpecs } from './command-groups/limits'
 import { addAuthCommandSpecs } from './command-groups/auth'
 import { addDataCommandSpecs } from './command-groups/data'
 import { addChatSuggestionCommandSpecs } from './command-groups/chat-suggestions'
+import { addAnimatedThumbnailCommandSpecs } from './command-groups/animated-thumbnails'
 import { addGameChangeRequestCommandSpecs } from './command-groups/game-change-requests'
 import { addGameEventFunnelCommandSpecs } from './command-groups/game-event-funnels'
 import { addGitHubBuildCommandSpecs } from './command-groups/github-builds'
@@ -125,7 +126,7 @@ const example = (command: string, purpose: string): HelpExample => ({ command, p
 export const formatOption = option('--format', 'enum', 'Structured output encoding.', { default: 'toon', values: ['toon', 'json'] })
 export const rawOption = option('--raw', 'boolean', 'Keep a valid backend response shape instead of normalizing it; documented command-specific enrichments may apply and successful mutation shapes are still validated.', { default: false })
 const timeoutOption = option('--timeout-ms', TIMEOUT_MILLISECONDS_RANGE, `Maximum time for each API request; accepts an ${TIMEOUT_MILLISECONDS_RANGE}; defaults to POKI_API_TIMEOUT_MS or ${String(DEFAULT_REQUEST_TIMEOUT_MS)}.`)
-const uploadTimeoutOption = option('--timeout-ms', TIMEOUT_MILLISECONDS_RANGE, `Maximum time for each API request; accepts an ${TIMEOUT_MILLISECONDS_RANGE}; defaults to POKI_API_TIMEOUT_MS or ${String(DEFAULT_UPLOAD_TIMEOUT_MS)} for this multipart upload command.`)
+const uploadTimeoutOption = option('--timeout-ms', TIMEOUT_MILLISECONDS_RANGE, `Maximum time for each API request; accepts an ${TIMEOUT_MILLISECONDS_RANGE}; defaults to POKI_API_TIMEOUT_MS or ${String(DEFAULT_UPLOAD_TIMEOUT_MS)} for this upload command.`)
 const downloadTimeoutOption = option('--timeout-ms', TIMEOUT_MILLISECONDS_RANGE, `Maximum time for each API request; accepts an ${TIMEOUT_MILLISECONDS_RANGE}; defaults to POKI_API_TIMEOUT_MS or ${String(DEFAULT_DOWNLOAD_TIMEOUT_MS)} for this streamed download command.`)
 const gameOption = option('--game', 'string', 'Override project game_id.', { required: 'when no project game is configured' })
 const dataOption = option('--data', 'string', 'JSON or TOON object inline, from @file, or stdin with -; mutually exclusive with field flags. JSON input is always accepted; see poki help formats.')
@@ -392,6 +393,7 @@ addPlayerFitTestCommandSpecs(commandSpecBuilder)
 addReviewCommandSpecs(commandSpecBuilder)
 addChatSuggestionCommandSpecs(commandSpecBuilder)
 addGameChangeRequestCommandSpecs(commandSpecBuilder)
+addAnimatedThumbnailCommandSpecs(commandSpecBuilder)
 
 addGitHubBuildCommandSpecs(commandSpecBuilder)
 addGameEventCommandSpecs(commandSpecBuilder)

@@ -21,7 +21,7 @@ export const resourceSummaryFields: Record<ResourceListKind, readonly string[]> 
   reviews: ['type', 'id', 'version', 'status', 'queue_time', 'seen_by_developer', 'report_submitted_at', 'created_by', 'created_at'],
   'chat-suggestions': ['type', 'id', 'gameId', 'translations', 'yesterdayUses', 'last7DaysUses'],
   'chat-suggestion-requests': ['type', 'id', 'game_id', 'status', 'personal_message', 'created_by', 'reviewed_by', 'created_at'],
-  'game-change-requests': ['type', 'id', 'game_id', 'game', 'status', 'title', 'thumbnail_url', 'created_by', 'reviewed_by', 'created_at'],
+  'game-change-requests': ['type', 'id', 'game_id', 'game', 'status', 'title', 'thumbnail_url', 'animated_thumbnail_base', 'created_by', 'reviewed_by', 'created_at'],
   'game-events': ['type', 'id', 'game_id', 'category', 'action', 'label', 'description', 'enabled', 'include_in_funnel', 'created_at', 'updated_at'],
   'game-event-funnels': ['type', 'id', 'game_id', 'team_id', 'title', 'created_by_id', 'created_at', 'updated_at'],
   'player-feedback-questions': ['type', 'id', 'game_id', 'team_id', 'created_by_id', 'status', 'start_date', 'end_date', 'feedback_message_types', 'feedback_count', 'error', 'model', 'created_at', 'updated_at'],

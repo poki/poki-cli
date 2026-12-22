@@ -244,6 +244,33 @@ export class ApiClient {
     return url
   }
 
+  // A signed upload is already authorized. Never attach API credentials,
+  // follow redirects with the file, or expose the URL in an error.
+  async uploadExternal (location: string, file: Blob, contentType: string, timeoutMs = this.uploadTimeoutMs): Promise<void> {
+    const hint = 'Check poki animated-thumbnails get before replacing the upload. No change request was submitted.'
+    const url = URL.canParse(location) ? new URL(location) : undefined
+    if (url === undefined || url.username !== '' || url.password !== '' ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && this.baseUrl.startsWith('http://') && url.hostname === '127.0.0.1'))) {
+      throw new CliError('INVALID_API_RESPONSE', 'Invalid signed upload URL.', 5, { hint })
+    }
+    const signal = AbortSignal.timeout(timeoutMs)
+    let response
+    try {
+      response = await this.transport(url, {
+        method: 'PUT', headers: { 'Content-Type': contentType }, body: file, redirect: 'error', signal
+      })
+      await response.body?.cancel()
+    } catch {
+      if (signal.aborted) throw new CliError('API_TIMEOUT', 'Signed upload timed out.', 5, { hint })
+      throw new CliError('NETWORK_ERROR', 'Could not complete the signed upload.', 5, { hint })
+    }
+    if (!response.ok) {
+      throw new CliError(`HTTP_${response.status}`, `Signed upload failed with status ${response.status}.`, response.status >= 500 ? 5 : 4, {
+        status: response.status, hint
+      })
+    }
+  }
+
   async downloadExternal<T> (
     location: string,
     consumeBody: (body: ReadableStream<Uint8Array> | null) => Promise<T>,
