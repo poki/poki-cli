@@ -231,7 +231,7 @@ void test('normalized JSON:API output exposes only reviewed backend document met
     meta: {
       total: 1,
       failed,
-      permissions: ['can_read_self', 'can_read_all_games', 'can_request_web_fit_test'],
+      permissions: ['can_read_self', 'can_read_owned_game_errors', 'can_read_all_games', 'can_request_web_fit_test'],
       impersonator: { id: 'admin-1' },
       new: true,
       has_custom_csp: true,
@@ -242,7 +242,7 @@ void test('normalized JSON:API output exposes only reviewed backend document met
   assert.deepEqual(normalized.meta, {
     total: 1,
     failed,
-    permissions: ['can_read_self', 'can_request_web_fit_test']
+    permissions: ['can_read_self', 'can_read_owned_game_errors', 'can_request_web_fit_test']
   })
 })
 

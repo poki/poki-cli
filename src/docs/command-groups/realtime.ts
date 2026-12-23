@@ -20,7 +20,7 @@ export function addRealtimeCommandSpecs ({ apiAction, example, gameOption, group
     behavior,
     examples: [example('poki realtime users --game GAME_ID', 'Read the Playground user estimate.'), example('poki realtime users --format json', 'Use the project game and JSON output.')]
   })
-  apiAction(['realtime', 'errors'], 'Read per-minute error counts for one or more versions.', { method: 'POST', path: 'https://realtime.poki.com/metrics/errors', contacts_api: true }, ['can_read_owned_versions'], {
+  apiAction(['realtime', 'errors'], 'Read per-minute error counts for one or more versions.', { method: 'POST', path: 'https://realtime.poki.com/metrics/errors', contacts_api: true }, ['can_read_owned_versions', 'can_read_owned_game_errors'], {
     options: [option('--version', 'string', 'Version ID; repeat for multiple versions. IDs are deduplicated and sorted before the request.', { required: true, repeatable: true }), ...requestOptions],
     scope: 'explicit --version IDs belonging to the developer or team',
     risk: 'read_only',
