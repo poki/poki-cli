@@ -6,10 +6,10 @@ export function addCategoryCommandSpecs ({ apiAction, example, group, requestOpt
     options: requestOptions,
     behavior: [
       'Returns the complete category list without pagination. Requires authentication.',
-      'Use title values for games update --suggested-category. category_type is returned as supplied by the backend.',
+      'Use IDs for games update --genre and --category. Choose a main genre and at least one other genre using category_type.',
       'This endpoint does not report test-targeting eligibility. Use poki audiences list --testing-only for the bundled Playtest and Player Fit targeting snapshot.'
     ],
-    examples: [example('poki categories list --format json', 'Discover current category titles for games update.')],
+    examples: [example('poki categories list --format json', 'Discover current category IDs for games update.')],
     output: { shape: '{data: [{id, title, category_type}], meta: {total}}' }
   })
 }

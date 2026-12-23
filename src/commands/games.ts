@@ -37,7 +37,8 @@ const updateInput = mutationInputFields({
   engine: 'annotations',
   privacyPolicyUrl: 'privacy_policy_url',
   suggestedDescription: 'suggested_description',
-  suggestedCategory: 'suggested_categories'
+  genre: 'genre',
+  category: 'categories'
 })
 
 function validateAnnotations (value: unknown): void {
@@ -60,9 +61,18 @@ function validateGameMutationData (data: Record<string, unknown>): void {
   for (const field of ['archived', 'favorite'] as const) {
     if (data[field] !== undefined && typeof data[field] !== 'boolean') throw inputError(`${field} must be a boolean.`)
   }
-  for (const field of ['suggested_description', 'suggested_categories'] as const) {
-    if (data[field] !== undefined && typeof data[field] !== 'string') throw inputError(`${field} must be a string.`)
-    if (typeof data[field] === 'string' && Buffer.byteLength(data[field], 'utf8') > 65535) throw inputError(`${field} must contain at most 65535 UTF-8 bytes.`)
+  if (data.suggested_description !== undefined) {
+    if (typeof data.suggested_description !== 'string') throw inputError('suggested_description must be a string.')
+    if (Buffer.byteLength(data.suggested_description, 'utf8') > 65535) throw inputError('suggested_description must contain at most 65535 UTF-8 bytes.')
+  }
+  if (data.genre !== undefined && (!Number.isSafeInteger(data.genre) || Number(data.genre) <= 0)) {
+    throw inputError('genre must be a positive integer ID from poki categories list.')
+  }
+  if (data.categories !== undefined) {
+    if (typeof data.categories !== 'string' || data.categories.split(',').some(id => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+      throw inputError('categories must be a comma-separated list of positive integer IDs from poki categories list.')
+    }
+    if (data.categories.split(',').includes(String(data.genre))) throw inputError('Exclude the main genre from additional categories.')
   }
   if (data.privacy_policy_url !== undefined) {
     if (typeof data.privacy_policy_url !== 'string') throw inputError('privacy_policy_url must be a string.')
@@ -103,14 +113,15 @@ function gameFlags (argv: Record<string, unknown>): Record<string, unknown> {
     ['archived', 'archived'],
     ['favorite', 'favorite'],
     ['privacyPolicyUrl', 'privacy_policy_url'],
-    ['suggestedDescription', 'suggested_description']
+    ['suggestedDescription', 'suggested_description'],
+    ['genre', 'genre']
   ]
   for (const [flag, field] of mappings) {
     if (argv[flag] !== undefined) data[field] = argv[flag]
   }
 
-  if (argv.suggestedCategory !== undefined) {
-    data.suggested_categories = asStrings(argv.suggestedCategory)?.join(',')
+  if (argv.category !== undefined) {
+    data.categories = asStrings(argv.category)?.join(',')
   }
 
   if (argv.engine !== undefined) data.annotations = { engine: String(argv.engine) }
@@ -142,8 +153,9 @@ function withGameFieldOptions (yargs: Argv): Argv {
       describe: 'Developer-suggested public game description, at most 65535 UTF-8 bytes',
       type: 'string'
     })
-    .option('suggested-category', {
-      describe: 'Suggested Poki content-category name; combined comma-separated value at most 65535 UTF-8 bytes; repeat for multiple names (use categories list to discover titles)',
+    .option('genre', { describe: 'Main genre ID from poki categories list', type: 'number' })
+    .option('category', {
+      describe: 'Additional category ID, repeat for multiple categories including at least one other genre',
       type: 'array',
       string: true
     })

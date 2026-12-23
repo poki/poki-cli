@@ -18,7 +18,6 @@ export interface CommandSpecBuilder {
     extra?: Partial<CommandSpec>
   ) => void
   argument: (name: string, description: string, required?: boolean, values?: string[]) => HelpArgument
-  categoryNameDiscovery: string
   collectionGetBehavior: string
   dataOption: HelpOption
   downloadRequestOptions: HelpOption[]

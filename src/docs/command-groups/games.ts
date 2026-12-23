@@ -2,7 +2,7 @@ import { listCapabilities } from '../../list-capabilities'
 import { gameEngineInput } from '../resources'
 import type { CommandSpecBuilder } from './types'
 
-export function addGameCommandSpecs ({ add, apiAction, argument, categoryNameDiscovery, dataOption, example, formatOption, gameOption, group, listOptionsFor, mutationOptions, option, outputOptions, requestOptions }: CommandSpecBuilder): void {
+export function addGameCommandSpecs ({ add, apiAction, argument, dataOption, example, formatOption, gameOption, group, listOptionsFor, mutationOptions, option, outputOptions, requestOptions }: CommandSpecBuilder): void {
   group('games', 'List, inspect, assess readiness, and update games.')
   const gameFieldOptions = [
     option('--archived', 'boolean', 'Archive the game; --no-archived restores it. Archiving is blocked during a requested or running Web Fit test.'),
@@ -10,7 +10,8 @@ export function addGameCommandSpecs ({ add, apiAction, argument, categoryNameDis
     option('--engine', 'string', gameEngineInput),
     option('--privacy-policy-url', 'string', 'Public privacy-policy URL with a supported network scheme and no whitespace.'),
     option('--suggested-description', 'string', 'Developer-suggested public game description, at most 65535 UTF-8 bytes.'),
-    option('--suggested-category', 'string', `Suggested Poki content-category name; combined comma-separated value at most 65535 UTF-8 bytes; repeatable. ${categoryNameDiscovery}`, { repeatable: true })
+    option('--genre', 'integer', 'Main genre ID from poki categories list.'),
+    option('--category', 'integer', 'Additional category ID, including at least one other genre. Exclude the main genre.', { repeatable: true })
   ]
   const gameDataShapeBehavior = '--data is a flat attribute object, not a JSON:API envelope, and replaces all field flags. Run poki games fields for the editable field reference.'
   apiAction(['games', 'list'], 'List games for one team with bounded pagination.', { method: 'GET', path: '/games', contacts_api: true }, ['can_read_owned_games'], { options: [option('--team', 'string', 'Select an exact team ID; without it the API uses the authenticated user\'s first team.'), ...listOptionsFor(listCapabilities.games)], scope: '--team or the authenticated user\'s first team', behavior: ['This endpoint supports --team, sorting, and pagination. It does not support the generic --filter option or combine all of a user\'s teams.'], examples: [example('poki games list --team TEAM_ID --page 2 --page-size 50', 'Read one bounded page; meta.has_next reports whether more pages exist.'), example('poki games list --all --fields id,title,public_version --format csv', 'Select three developer-visible fields and export the complete list as CSV; a single page is refused unless it proves it is the last one.')] })
@@ -57,6 +58,7 @@ export function addGameCommandSpecs ({ add, apiAction, argument, categoryNameDis
         'Title, thumbnail, and store URLs are changed through game-change-requests create.',
         'Archive state is shared; favorites belong only to the current user. Use --no-archived or --no-favorite to reverse either setting. Archiving is blocked while Web Fit is requested or running.',
         '--engine sends only annotations.engine in the PATCH; the server preserves every other annotation key.',
+        'Choose IDs from poki categories list. The server validates the resulting selection, which must include a main genre and at least one different genre. Repeat --category to replace the additional categories. With --data use numeric genre and a comma-separated categories string.',
         gameDataShapeBehavior
       ],
       side_effects: ['May create audit or notification activity.'],

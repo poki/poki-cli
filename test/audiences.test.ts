@@ -20,7 +20,7 @@ void test('audiences list serves the complete bundled category snapshot offline'
   assert.equal(document.meta.snapshot_advisory, true)
   assert.equal(document.meta.mutation_backend_authoritative, true)
   assert.deepEqual(document.meta.usage, {
-    games: '--suggested-category NAME',
+    games: '--genre ID --category ID',
     playtest_requests: '--category ID',
     player_fit_tests: '--category ID'
   })

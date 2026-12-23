@@ -556,13 +556,12 @@ void test('mutation adapters build constrained JSON:API documents and enforce de
 
   const categoryUpdate = await runCli([
     'games', 'update', 'game-1',
-    '--suggested-category', 'Racing Games',
-    '--suggested-category', 'Battleship Games',
+    '--genre', '1', '--category', '2', '--category', '11',
     '--format', 'json'
   ], { env })
   assert.equal(categoryUpdate.code, 0, categoryUpdate.stderr)
   const categoryGameUpdate = bodies.get('PATCH /games/game-1') as unknown as { data: { attributes: Record<string, unknown> } }
-  assert.equal(categoryGameUpdate.data.attributes.suggested_categories, 'Racing Games,Battleship Games')
+  assert.deepEqual(categoryGameUpdate.data.attributes, { genre: 1, categories: '2,11' })
 
   const adminUpdate = await runCli([
     'games', 'update', 'game-1', '--data', '{"approved":true}', '--format', 'json'
@@ -1384,7 +1383,6 @@ void test('mutation text limits accept Unicode boundaries and reject oversized f
     { command: ['playtest-requests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
     { command: ['player-fit-tests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
     { command: ['games', 'update', 'g'], flag: '--suggested-description', field: 'suggested_description', valid: notes, invalid: oversizedNotes, limit: '65535 UTF-8 bytes' },
-    { command: ['games', 'update', 'g'], flag: '--suggested-category', field: 'suggested_categories', valid: notes, invalid: oversizedNotes, limit: '65535 UTF-8 bytes' },
     ...[
       ['play-store-url', 'play_store_url', 'https://play.google.com/store/apps/details?id=app&x='],
       ['apple-store-url', 'apple_store_url', 'https://apps.apple.com/app/id1?x='],

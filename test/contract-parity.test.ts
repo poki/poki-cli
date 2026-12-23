@@ -28,6 +28,7 @@ void test('game settings persist archive and personal favorite state, including 
 void test('game reads preserve store URLs, planned releases, and Dialog integration', async t => {
   const metadata = {
     genre_id: 9,
+    categories: [3, 4],
     release_status: 'live-test',
     scheduled_release_status: 'full-release',
     scheduled_release_at: '2026-11-01T10:00:00Z',
@@ -36,7 +37,7 @@ void test('game reads preserve store URLs, planned releases, and Dialog integrat
     apple_store_url: 'https://apps.apple.com/app/id123',
     steam_url: 'https://store.steampowered.com/app/123/'
   }
-  const attributes = { archived: true, favorite: false, uses_dialog: true, play_store_url: metadata.play_store_url, apple_store_url: metadata.apple_store_url, steam_url: metadata.steam_url, content_metadata: metadata }
+  const attributes = { genre: 2, categories: '3,11', archived: true, favorite: false, uses_dialog: true, play_store_url: metadata.play_store_url, apple_store_url: metadata.apple_store_url, steam_url: metadata.steam_url, content_metadata: metadata }
   const { env } = await apiHarness(t, (_req, res) => { jsonApi(res, { data: { type: 'games', id: 'g', attributes } }) }, 'game-fields-parity')
   const result = await runCli(['games', 'get', 'g', '--format', 'json'], { env })
   assert.equal(result.code, 0, result.stderr)
