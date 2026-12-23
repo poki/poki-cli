@@ -149,10 +149,17 @@ const numberRule: ValueRule = { kind: 'number' }
 const booleanRule: ValueRule = { kind: 'boolean' }
 const timestampRule: ValueRule = { kind: 'timestamp' }
 
+const translationRule: ValueRule = { kind: 'object', fields: { en: stringRule, es: stringRule, pt: stringRule } }
+
 // These are the object-valued fields whose shape is itself part of the
 // reviewed developer surface. Object fields absent from this table are
 // documented dynamic maps and remain opaque after their outer kind is checked.
 const structuredRulesByPath: Readonly<Record<string, ValueRule>> = {
+  'game_chat_suggestions.translations': translationRule,
+  'game_chat_suggestion_requests.sentences': {
+    kind: 'array',
+    item: { kind: 'object', fields: { translations: translationRule, excluded: booleanRule, suggestion_id: stringRule } }
+  },
   'games.annotations': {
     kind: 'object',
     fields: { engine: stringRule }

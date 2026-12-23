@@ -34,6 +34,8 @@ export const listCapabilities = {
   playtests: { filter: true, sort: false, pagination: false, filterFields: playtestsFields },
   playerFitTests: { filter: true, sort: false, pagination: false, filterFields: [...playerFitTestsFields, 'gameplay.device_category'] },
   reviews: { filter: true, sort: true, pagination: true, filterFields: [...reviewsFields, 'snoozed'], sortFields: reviewsFields },
+  chatSuggestions: { filter: false, sort: true, pagination: true, sortFields: ['en', 'es', 'pt', 'yesterday_uses', 'last_7_days_uses', 'created_at', 'updated_at'] },
+  chatSuggestionRequests: { filter: false, sort: true, pagination: true, sortFields: ['status', 'created_at', 'updated_at'] },
   gameChangeRequests: { filter: true, sort: true, pagination: true, filterFields: gameChangeRequestsFields, sortFields: gameChangeRequestsFields },
   gameEvents: { filter: false, sort: true, pagination: true, maxPageSize: 1000, hasMoreMeta: true, sortFields: gameEventsFields },
   gameEventFunnels: { filter: false, sort: true, pagination: true, sortFields: gameEventFunnelsFields },
