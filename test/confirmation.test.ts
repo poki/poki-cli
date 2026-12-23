@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 
 import { commandSpecs, CommandSpec } from '../src/docs/commands'
@@ -47,6 +49,10 @@ for (const spec of destructiveSpecs) {
     }, 'confirmation')
 
     const args = [...invocation(spec), '--format', 'json']
+    if (name === 'animated-thumbnails upload') {
+      writeFileSync(join(directory, 'clip.mp4'), 'video')
+      args[args.indexOf('--file') + 1] = 'clip.mp4'
+    }
     const unconfirmed = await runCli(args, { env, cwd: directory })
     assert.equal(unconfirmed.code, 2, unconfirmed.stderr)
     const error = JSON.parse(unconfirmed.stderr).error
