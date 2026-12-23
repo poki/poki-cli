@@ -193,6 +193,9 @@ export async function listResources (
   }
 
   const pageSize = args.pageSize === undefined ? 30 : Number(args.pageSize)
+  if (capabilities.maxPageSize !== undefined && pageSize > capabilities.maxPageSize) {
+    throw inputError(`--page-size must be at most ${capabilities.maxPageSize}.`)
+  }
   let page = args.all === true ? 1 : args.page === undefined ? 1 : Number(args.page)
   const resources: unknown[] = []
   let lastMeta: Record<string, unknown> = {}
@@ -205,8 +208,7 @@ export async function listResources (
   let pagesFetched = 0
   let truncated = false
   let nextLink: string | undefined
-  let lastNext: NextPageLink = { present: false }
-  let lastPageLength = 0
+  let hasNext = false
   const unreadable = new Map<string, UnreadableResourceFields>()
 
   do {
@@ -232,7 +234,13 @@ export async function listResources (
     // Validate and resolve an authoritative continuation before it can be
     // followed or reflected in normalized pagination metadata.
     const next = resolvedNextPageLink(api, response.body, currentUrl)
-    lastNext = next
+    // Game events report a continuation boolean without a link or total.
+    const meta = isRecord(response.body) && isRecord(response.body.meta) ? response.body.meta : undefined
+    const more = capabilities.hasMoreMeta === true ? meta?.has_more : undefined
+    if (more !== undefined && typeof more !== 'boolean') {
+      throw new CliError('INVALID_API_RESPONSE', 'Expected a boolean meta.has_more.', 5)
+    }
+    hasNext = next.present ? next.href !== undefined : more ?? (!requestWasLinked && pageData.length >= pageSize)
     if (args.all === true && next.present && next.href !== undefined) {
       scan.visit(currentUrl.toString())
       if (next.href === currentUrl.toString() || scan.visited(next.href)) {
@@ -259,11 +267,10 @@ export async function listResources (
     resources.push(...retained)
     mergeUnreadableFields(unreadable, normalized.meta.unreadable_fields, retained)
     lastMeta = normalized.meta
-    lastPageLength = pageData.length
 
     if (args.all === true && resources.length >= maxItems) {
       const stoppedInsidePage = pageData.length > remaining
-      const hasMore = stoppedInsidePage || (next.present ? next.href !== undefined : pageData.length >= pageSize)
+      const hasMore = stoppedInsidePage || hasNext
       // A server next link resumes after the complete current page. It is not
       // a safe continuation cursor when --max-items stopped inside that page.
       if (stoppedInsidePage) nextLink = undefined
@@ -282,14 +289,7 @@ export async function listResources (
       break
     }
 
-    if (args.all !== true) break
-
-    if (next.present) {
-      if (next.href === undefined) break
-      linkedRequest = next.href
-    } else if (requestWasLinked || pageData.length < pageSize) {
-      break
-    }
+    if (args.all !== true || !hasNext) break
 
     if (pagesFetched >= maxPages) {
       if (!explicitMaxPages) {
@@ -312,6 +312,12 @@ export async function listResources (
       truncated = true
       break
     }
+    // A cursor need not correspond to the next numbered page. Without a
+    // fresh link we can neither advance safely nor reuse the current URL.
+    if (requestWasLinked && next.href === undefined) {
+      throw new CliError('INVALID_API_RESPONSE', 'A linked page reported meta.has_more without a new links.next URL.', 5)
+    }
+    linkedRequest = next.href
     page++
   } while (true)
 
@@ -346,14 +352,7 @@ export async function listResources (
         }
       : {
           ...lastMeta,
-          // The Poki API does not emit a JSON:API links member, so an
-          // authoritative continuation is normally absent. has_next must stay
-          // present anyway: an absent signal is indistinguishable from proven
-          // completeness, and --format csv carries rows alone, so a missing
-          // has_next silently exports a truncated first page with exit 0.
-          // A page that filled the requested size is the same "more may exist"
-          // fact --all already terminates its numeric scan on.
-          has_next: lastNext.present ? lastNext.href !== undefined : lastPageLength >= pageSize
+          has_next: hasNext
         }
   } satisfies ResourceResult
 }

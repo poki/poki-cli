@@ -2,6 +2,8 @@ export interface ListCapabilities {
   filter: boolean
   sort: boolean
   pagination: boolean
+  maxPageSize?: number
+  hasMoreMeta?: boolean
   filterFields?: readonly string[]
   sortFields?: readonly string[]
 }
@@ -33,7 +35,7 @@ export const listCapabilities = {
   playerFitTests: { filter: true, sort: false, pagination: false, filterFields: [...playerFitTestsFields, 'gameplay.device_category'] },
   reviews: { filter: true, sort: true, pagination: true, filterFields: [...reviewsFields, 'snoozed'], sortFields: reviewsFields },
   gameChangeRequests: { filter: true, sort: true, pagination: true, filterFields: gameChangeRequestsFields, sortFields: gameChangeRequestsFields },
-  gameEvents: { filter: false, sort: true, pagination: true, sortFields: gameEventsFields },
+  gameEvents: { filter: false, sort: true, pagination: true, maxPageSize: 1000, hasMoreMeta: true, sortFields: gameEventsFields },
   gameEventFunnels: { filter: false, sort: true, pagination: true, sortFields: gameEventFunnelsFields },
   playerFeedbackQuestions: { filter: false, sort: true, pagination: true, sortFields: playerFeedbackQuestionsFields },
   netlibLobbies: { filter: true, sort: true, pagination: true, filterFields: netlibLobbiesFields, sortFields: netlibLobbiesFields }

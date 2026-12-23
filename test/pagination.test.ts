@@ -737,3 +737,46 @@ void test('CSV refuses a final numbered page even without a next page', async t 
   assert.equal(csv.stdout, '')
   assert.match(csv.stderr, /--all/)
 })
+
+void test('game events honor has_more on short intermediate and full final pages', async t => {
+  const pages: number[] = []
+  const { env } = await apiHarness(t, (req, res) => {
+    const page = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('page[number]'))
+    pages.push(page)
+    jsonApi(res, { data: [{ type: 'game_events', id: String(page) }], meta: { has_more: page === 1 } })
+  }, 'event-pages')
+  const args = ['game-events', 'list', '--game', 'g', '--format', 'json']
+  const all = await runCli([...args, '--all', '--max-pages', '2'], { env })
+  assert.equal(all.code, 0, all.stderr)
+  assert.equal(JSON.parse(all.stdout).meta.fetched, 2)
+  const last = await runCli([...args, '--page', '2', '--page-size', '1'], { env })
+  assert.equal(JSON.parse(last.stdout).meta.has_next, false)
+  const invalid = await runCli([...args, '--page-size', '1001'], { env })
+  assert.equal(invalid.code, 2)
+  assert.deepEqual(pages, [1, 2, 2])
+})
+
+void test('game events reject has_more without a new link after following a cursor', async t => {
+  const requests: string[] = []
+  const { env } = await apiHarness(t, (req, res) => {
+    requests.push(String(req.url))
+    jsonApi(res, requests.length === 1
+      ? { data: [], links: { next: '?cursor=opaque' } }
+      : { data: [], meta: { has_more: true } })
+  }, 'event-linked-page')
+  const result = await runCli(['game-events', 'list', '--game', 'g', '--all', '--max-pages', '3', '--format', 'json'], { env })
+  assert.equal(result.code, 5, result.stderr)
+  assert.equal(JSON.parse(result.stderr).error.code, 'INVALID_API_RESPONSE')
+  assert.equal(requests.length, 2)
+  assert.equal(requests[1], '/games/g/game_events?cursor=opaque')
+  assert.doesNotMatch(result.stderr, /opaque/)
+})
+
+void test('game events can export an exactly full final page as CSV', async t => {
+  const { env } = await apiHarness(t, (_req, res) => {
+    jsonApi(res, { data: [{ type: 'game_events', id: 'event-1' }], meta: { has_more: false } })
+  }, 'event-csv')
+  const result = await runCli(['game-events', 'list', '--game', 'g', '--format', 'csv', '--page-size', '1'], { env })
+  assert.equal(result.code, 0, result.stderr)
+  assert.match(result.stdout, /event-1/)
+})
