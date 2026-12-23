@@ -8,6 +8,7 @@ export const developerPermissionCatalog = [
   { code: 'can_read_owned_game_thumbnail_ab_tests', description: 'Read thumbnail A/B tests for owned games.' },
   { code: 'can_edit_owned_game_thumbnail_ab_tests', description: 'Manage thumbnail A/B tests for owned games.' },
   { code: 'can_request_web_fit_test', description: 'Request a Web Fit test for an owned game.' },
+  { code: 'can_activate_owned_live_test_versions', description: 'Send all public traffic to a completed version of an owned game in Live Test.' },
   { code: 'can_activate_approved_versions', description: 'Activate a completed version with an approved review when direct traffic-track editing is unavailable.' },
   { code: 'can_create_owned_chat_suggestion_requests', description: 'Submit chat suggestions for approved games on eligible teams.' },
   { code: 'can_create_owned_game_change_requests', description: 'Request supported title, thumbnail, or content-security-policy changes for a game belonging to the current user or team.' },
