@@ -705,6 +705,7 @@ void test('--all fails closed when numeric pagination repeats a page', async t =
 })
 
 void test('list queries enforce endpoint fields and preserve supported filter grammar', () => {
+  assert.throws(() => validateListQuery({ sort: ['rejection_reasons'] }, listCapabilities.games))
   for (const filter of ['label=Example', 'label=:Example', 'label=not:Example', 'label=not_in:alpha,beta', 'id|label=Example', 'created_at=after:2026-01-01', 'created_at=between:2026-01-01:2026-02-01', 'archived_at=not:null', 'track=not:public', 'track=public']) {
     assert.doesNotThrow(() => validateListQuery({ filter: [filter], sort: ['-created_at,label'] }, listCapabilities.versions), filter)
   }
