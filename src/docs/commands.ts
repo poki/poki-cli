@@ -29,6 +29,7 @@ import { addDataCommandSpecs } from './command-groups/data'
 import { addChatSuggestionCommandSpecs } from './command-groups/chat-suggestions'
 import { addGameChangeRequestCommandSpecs } from './command-groups/game-change-requests'
 import { addGameEventFunnelCommandSpecs } from './command-groups/game-event-funnels'
+import { addGitHubBuildCommandSpecs } from './command-groups/github-builds'
 import { addGameEventCommandSpecs } from './command-groups/game-events'
 import { addGameCommandSpecs } from './command-groups/games'
 import { addNetlibLobbyCommandSpecs } from './command-groups/netlib-lobbies'
@@ -392,6 +393,7 @@ addReviewCommandSpecs(commandSpecBuilder)
 addChatSuggestionCommandSpecs(commandSpecBuilder)
 addGameChangeRequestCommandSpecs(commandSpecBuilder)
 
+addGitHubBuildCommandSpecs(commandSpecBuilder)
 addGameEventCommandSpecs(commandSpecBuilder)
 addGameEventFunnelCommandSpecs(commandSpecBuilder)
 addPlayerFeedbackQuestionCommandSpecs(commandSpecBuilder)
