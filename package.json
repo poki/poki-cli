@@ -1,6 +1,6 @@
 {
   "name": "@poki/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Poki for Developers command line utility",
   "keywords": [
     "cli",
@@ -47,10 +47,10 @@
     "yargs": "^17.7.2"
   },
   "devDependencies": {
-    "@toon-format/toon": "^4.0.0",
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "@rollup/plugin-typescript": "^12.3.0",
+    "@toon-format/toon": "^4.0.0",
     "@types/archiver": "^8.0.0",
     "@types/node": "^24.0.0",
     "@types/yargs": "^17.0.35",
