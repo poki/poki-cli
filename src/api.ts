@@ -102,6 +102,16 @@ export function apiResponseError (status: number, body: unknown, headers: Header
       hint: 'Media Kit uploads become available once your game is approved. Inspect approved with `poki games get GAME_ID` and wait for approval before uploading again.'
     })
   }
+  if (status === 409 && request.method === 'POST' && /^\/games\/[^/]+\/versions\/[^/]+\/reviews$/.test(request.path) &&
+    firstErrorTitle === 'another game on this team already has a pending review') {
+    return new CliError(code, message, 4, {
+      status,
+      details: safeDetails,
+      retryable: false,
+      requestId: headers.get('x-request-id') ?? undefined,
+      hint: 'Wait for the other game review to finish. Teams with can_request_concurrent_game_reviews can queue reviews for multiple games. Do not automatically close a pending review.'
+    })
+  }
   const method = request.method ?? 'GET'
   const retrySafe = method === 'GET' || request.retrySafe === true
   const transient = status === 408 || status === 429 || status >= 500

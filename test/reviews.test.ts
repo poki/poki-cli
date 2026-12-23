@@ -66,3 +66,19 @@ void test('reviews update validates structured field types before previewing or 
     }
   })
 })
+
+void test('only the team review conflict suggests waiting for another game', async t => {
+  let title = 'another game on this team already has a pending review'
+  const { env } = await apiHarness(t, (_req, res) => {
+    res.writeHead(409, { 'Content-Type': 'application/vnd.api+json' })
+    res.end(JSON.stringify({ errors: [{ code: 'conflict', title }] }))
+  }, 'review-conflict')
+  const args = ['reviews', 'request', '--game', 'g', '--version', 'v', '--developer-notes', 'Test', '--format', 'json']
+  const result = await runCli(args, { env })
+  assert.equal(result.code, 4)
+  const error = JSON.parse(result.stderr).error
+  assert.equal(error.retryable, false)
+  assert.match(error.hint, /can_request_concurrent_game_reviews/)
+  title = 'invalid version state: processing'
+  assert.doesNotMatch((await runCli(args, { env })).stderr, /can_request_concurrent_game_reviews/)
+})
