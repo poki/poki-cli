@@ -31,6 +31,7 @@ export function addGameCommandSpecs ({ add, apiAction, argument, dataOption, exa
     permission_logic: 'can_read_self AND can_read_owned_games for this developer-owned game',
     scope: 'project game_id, positional game ID, or --game',
     behavior: [
+      'Playtests require Inspector to verify URL query parameters and gameLoadingFinished(). Player Fit also requires gameplayStart(). Versions without Inspector results appear in possible_candidate_version_ids.',
       'Uses the current game, current user, and meta.permissions to report candidates and blockers for versions activate, playtest-requests create, and player-fit-tests create.',
       'Unapproved developer-owned games require content_moderation_status pass for all three operations; pending, fail, defer, and absent status are blockers. Approved games are exempt.',
       'Only CLI-required inputs and backend-enforced conditions represented by those responses are applied. Dashboard-only eligibility is intentionally excluded.',
