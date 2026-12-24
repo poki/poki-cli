@@ -122,7 +122,7 @@ void test('server-backed field corrections stay explicit for agents', () => {
   assert.equal(resourceFieldDetails(gamesDocumentation, 'thumbnail'), undefined)
   assert.match(resourceFieldDetails(gamesDocumentation, 'annotations')?.input_behavior ?? '', /only engine.*preserves/i)
   assert.match(resourceFieldDetails(gamesDocumentation, 'genre')?.details ?? '', /main genre ID/i)
-  assert.match(resourceFieldDetails(gamesDocumentation, 'categories')?.interpretation ?? '', /additional genre/i)
+  assert.match(resourceFieldDetails(gamesDocumentation, 'categories')?.interpretation ?? '', /additional category.*audience, difficulty, type and editorial/i)
   assert.equal(commandSpec(['games', 'update'])?.options?.find(option => option.name === '--category')?.repeatable, true)
 
   assert.match(resourceFieldDetails(gameEventsDocumentation, 'category')?.details ?? '', /Frontend Category.*backend.*category/i)

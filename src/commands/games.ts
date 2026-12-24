@@ -155,7 +155,7 @@ function withGameFieldOptions (yargs: Argv): Argv {
     })
     .option('genre', { describe: 'Main genre ID from poki categories list', type: 'number' })
     .option('category', {
-      describe: 'Additional category ID, repeat for multiple categories including at least one other genre',
+      describe: 'Additional category ID, excluding the main genre. Repeat for multiple categories',
       type: 'array',
       string: true
     })
