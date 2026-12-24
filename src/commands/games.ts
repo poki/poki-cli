@@ -86,7 +86,7 @@ function validateGameMutationData (data: Record<string, unknown>): void {
 const readinessStateFields: Readonly<Record<string, readonly string[]>> = {
   games: ['approved', 'content_moderation_status', 'archived', 'content_metadata', 'team_id', 'team', 'uploader_id', 'uploader', 'tracks', 'versions', 'playtest_requests'],
   users: ['team_id', 'team'],
-  game_versions: ['state', 'cached_latest_review_status'],
+  game_versions: ['state', 'cached_latest_review_status', 'inspector_checklist'],
   playtest_requests: ['version_id', 'version']
 }
 

@@ -49,6 +49,43 @@ function operationReadiness (
   }
 }
 
+const playtestChecks = ['sdk-basics-query-params-preserved', 'sdk-basics-game-loading-finished']
+const playerFitChecks = [...playtestChecks, 'sdk-basics-gameplay-start']
+
+function inspectorCandidates (versions: Array<Record<string, unknown>>, checks: string[], blockers: ReadinessBlocker[]): {
+  candidates: string[]
+  backendChecks: string[]
+  details: Record<string, unknown>
+} {
+  const candidates: string[] = []
+  const unknown: string[] = []
+  const unmet: Array<{ version_id: string, checks: string[] }> = []
+  for (const version of versions) {
+    const id = idOf(version)
+    if (id === undefined) continue
+    const checklist = version.inspector_checklist
+    // The game read can succeed even when Inspector is unavailable.
+    if (!isRecord(checklist)) {
+      unknown.push(id)
+      continue
+    }
+    const missing = checks.filter(check => checklist[check] !== 'PASSED')
+    if (missing.length === 0) candidates.push(id)
+    else unmet.push({ version_id: id, checks: missing })
+  }
+  if (candidates.length === 0 && unknown.length === 0 && unmet.length > 0) {
+    blockers.push({ code: 'INSPECTOR_CHECKS_REQUIRED', message: 'No eligible version has passed all required Inspector checks.' })
+  }
+  return {
+    candidates,
+    backendChecks: candidates.length === 0 && unknown.length > 0 ? ['Inspector results were unavailable. The backend checks the selected version when the request is submitted.'] : [],
+    details: {
+      ...(unknown.length > 0 ? { possible_candidate_version_ids: unknown } : {}),
+      ...(unmet.length > 0 ? { unmet_inspector_checks: unmet } : {})
+    }
+  }
+}
+
 export function gameReadiness (
   game: Record<string, unknown>,
   user: Record<string, unknown>,
@@ -110,14 +147,18 @@ export function gameReadiness (
   // Developer-visible game relationships intentionally omit hidden requests,
   // so their absence can never prove that the backend has no active request.
   const activeRequestVisibilityComplete = false
-  const playtestCandidates = versionIDs.filter(id => !visibleActiveRequestVersions.has(id))
+  const availableVersions = versions.filter(version => {
+    const id = idOf(version)
+    return id !== undefined && !visibleActiveRequestVersions.has(id)
+  })
   const playtestBlockers: ReadinessBlocker[] = [...moderationBlockers]
   if (game.archived === true) playtestBlockers.push({ code: 'GAME_ARCHIVED', message: 'Unarchive the game before requesting Playtests.' })
   if (!canCreatePlaytest) playtestBlockers.push({ code: 'PLAYTEST_PERMISSION_NOT_GRANTED', message: 'The current account lacks scoped playtest edit permission for this game.' })
   if (versionIDs.length === 0) playtestBlockers.push({ code: 'NO_VERSION', message: 'A Playtest request must reference a version belonging to the game.' })
-  if (versionIDs.length > 0 && playtestCandidates.length === 0) {
+  if (versionIDs.length > 0 && availableVersions.length === 0) {
     playtestBlockers.push({ code: 'ACTIVE_PLAYTEST_REQUESTS', message: 'Every visible game version already has an active Playtest request.' })
   }
+  const playtest = inspectorCandidates(availableVersions, playtestChecks, playtestBlockers)
   const playtestBackendChecks = playtestBlockers.length === 0 && !activeRequestVisibilityComplete
     ? ['Hidden active Playtest requests are not visible to this account. The backend rechecks the selected version for an active request.']
     : []
@@ -127,6 +168,8 @@ export function gameReadiness (
   if (game.archived === true) playerFitBlockers.push({ code: 'GAME_ARCHIVED', message: 'Unarchive the game before starting Player Fit.' })
   if (!canCreatePlayerFit) playerFitBlockers.push({ code: 'PLAYER_FIT_PERMISSION_NOT_GRANTED', message: 'The current account lacks scoped Player Fit edit permission for this game.' })
   if (versionIDs.length === 0) playerFitBlockers.push({ code: 'NO_VERSION', message: 'A Player Fit test must reference a version belonging to the game.' })
+
+  const playerFit = inspectorCandidates(versions, playerFitChecks, playerFitBlockers)
 
   return {
     type: 'game_readiness',
@@ -152,19 +195,21 @@ export function gameReadiness (
         cached_review_status_is_advisory: !canActivateDirectly,
         ...(activationPossibleCandidates.length === 0 ? {} : { possible_candidate_version_ids: activationPossibleCandidates })
       }),
-      playtest_requests_create: operationReadiness(playtestCandidates, playtestBlockers, [
+      playtest_requests_create: operationReadiness(playtest.candidates, playtestBlockers, [
         moderationRequirement,
         'The game is not archived.',
         'The selected version belongs to this game.',
         'No active Playtest request exists for the selected version.',
+        `Inspector must report PASSED for ${playtestChecks.join(', ')}.`,
         'Scoped playtest edit permission.'
-      ], playtestBackendChecks, { command: 'poki playtest-requests create --version VERSION_ID', active_request_visibility_complete: activeRequestVisibilityComplete, visible_active_request_version_ids: [...visibleActiveRequestVersions] }),
-      player_fit_tests_create: operationReadiness(versionIDs, playerFitBlockers, [
+      ], [...playtestBackendChecks, ...playtest.backendChecks], { ...playtest.details, command: 'poki playtest-requests create --version VERSION_ID', active_request_visibility_complete: activeRequestVisibilityComplete, visible_active_request_version_ids: [...visibleActiveRequestVersions] }),
+      player_fit_tests_create: operationReadiness(playerFit.candidates, playerFitBlockers, [
         moderationRequirement,
         'The game is not archived.',
         'The selected version belongs to this game.',
+        `Inspector must report PASSED for ${playerFitChecks.join(', ')}.`,
         'Scoped Player Fit edit permission.'
-      ], [], { command: 'poki player-fit-tests create --version VERSION_ID' })
+      ], playerFit.backendChecks, { ...playerFit.details, command: 'poki player-fit-tests create --version VERSION_ID' })
     }
   }
 }

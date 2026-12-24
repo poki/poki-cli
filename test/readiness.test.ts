@@ -10,7 +10,7 @@ void test('game readiness follows the developer-owned track-editor permission br
     approved: true,
     team_id: 'team-1',
     tracks: [{ track: 'public', version_id: 'old', weight: 100 }],
-    versions: [{ id: 'version-1', state: 'done', cached_latest_review_status: 'rejected' }]
+    versions: [{ id: 'version-1', state: 'done', cached_latest_review_status: 'rejected', inspector_checklist: { ...playtestPassed, 'sdk-basics-gameplay-start': 'PASSED' } }]
   }
   const user = { id: 'user-1', team_id: 'team-1' }
   const readiness = gameReadiness(game, user, ['can_edit_owned_game_tracks']) as { operations: { versions_activate: { status: string, ready: boolean | null, candidate_version_ids: string[], blockers: unknown[] } } }
@@ -102,7 +102,8 @@ void test('games readiness still reports observed state when an unrelated game a
   const playtest = document.data.operations.playtest_requests_create
   assert.equal(playtest.status, 'backend_check_required')
   assert.equal(playtest.ready, null)
-  assert.deepEqual(playtest.candidate_version_ids, ['version-2'])
+  assert.deepEqual(playtest.candidate_version_ids, [])
+  assert.deepEqual(playtest.possible_candidate_version_ids, ['version-2'])
   assert.deepEqual(playtest.visible_active_request_version_ids, ['version-1'])
 })
 
@@ -184,6 +185,8 @@ void test('games readiness fails closed instead of reporting unreadable fields a
   }
 })
 
+const playtestPassed = { 'sdk-basics-query-params-preserved': 'PASSED', 'sdk-basics-game-loading-finished': 'PASSED' }
+
 void test('games readiness reports only visible backend mutation conditions and candidates', async t => {
   const requests: string[] = []
   const { env } = await apiHarness(t, (req, res) => {
@@ -216,8 +219,8 @@ void test('games readiness reports only visible backend mutation conditions and 
         },
         included: [
           { type: 'game_versions', id: 'version-1', attributes: { state: 'done', cached_latest_review_status: 'approved' } },
-          { type: 'game_versions', id: 'version-2', attributes: { state: 'processing', cached_latest_review_status: null } },
-          { type: 'game_versions', id: 'version-3', attributes: { state: 'done', cached_latest_review_status: 'rejected' } },
+          { type: 'game_versions', id: 'version-2', attributes: { state: 'processing', cached_latest_review_status: null, inspector_checklist: playtestPassed } },
+          { type: 'game_versions', id: 'version-3', attributes: { state: 'done', cached_latest_review_status: 'rejected', inspector_checklist: { ...playtestPassed, 'sdk-basics-gameplay-start': 'PASSED' } } },
           { type: 'playtest_requests', id: 'request-1', attributes: { version_id: 'version-1', pending: 2 } }
         ]
       })
@@ -264,10 +267,12 @@ void test('games readiness reports only visible backend mutation conditions and 
   const playerFit = document.data.operations.player_fit_tests_create
   assert.equal(playerFit.status, 'ready')
   assert.equal(playerFit.ready, true)
-  assert.deepEqual(playerFit.candidate_version_ids, ['version-1', 'version-2', 'version-3'])
+  assert.deepEqual(playerFit.candidate_version_ids, ['version-3'])
+  assert.deepEqual(playerFit.possible_candidate_version_ids, ['version-1'])
+  assert.deepEqual(playerFit.unmet_inspector_checks, [{ version_id: 'version-2', checks: ['sdk-basics-gameplay-start'] }])
 
   assert.match(document.meta.excluded, /Dashboard-only eligibility/)
-  assert.doesNotMatch(result.stdout, /inspector|thumbnail|credits/i)
+  assert.doesNotMatch(result.stdout, /thumbnail|credits/i)
   assert.equal(document.meta.backend_authoritative, true)
 })
 
@@ -324,4 +329,20 @@ void test('Live Test activation is limited to owned games in either Live Test re
   }
   assert.equal(activation('10k-test').status, 'blocked')
   assert.equal(activation('full-release', 't', { approved: true }).status, 'blocked')
+})
+
+void test('missing Inspector results require backend verification while failed or incomplete checklists block tests', () => {
+  interface Operation { status: string, blockers: Array<{ code: string }> }
+  const report = (checklist?: Record<string, string>): Record<string, Operation> => gameReadiness(
+    { approved: true, team_id: 't', versions: [{ id: 'v', inspector_checklist: checklist }] },
+    { team_id: 't' }, ['can_edit_owned_player_fit_tests', 'can_edit_owned_playtests']
+  ).operations as Record<string, Operation>
+  assert.equal(report().player_fit_tests_create.status, 'backend_check_required')
+  for (const checklist of [{ ...playtestPassed, 'sdk-basics-query-params-preserved': 'FAILED' }, { 'sdk-basics-query-params-preserved': 'PASSED' }]) {
+    for (const operation of ['playtest_requests_create', 'player_fit_tests_create']) {
+      const result = report(checklist)[operation]
+      assert.equal(result.status, 'blocked')
+      assert.equal(result.blockers[0].code, 'INSPECTOR_CHECKS_REQUIRED')
+    }
+  }
 })
