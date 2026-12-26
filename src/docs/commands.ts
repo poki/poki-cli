@@ -743,7 +743,7 @@ export function shapesDocument (): Record<string, unknown> {
         'PERMISSION_DENIED (exit 4, status 403): the backend explicitly identified an ACL failure; details includes the command’s documented permission requirements and an allowlisted API error summary containing only status, code, title, and detail.',
         'CONTENT_MODERATION_REQUIRED (exit 4, status 403, not retryable): a restricted operation was rejected because an unapproved game has not passed moderation. Read content_moderation_status with poki games get GAME_ID; wait or address review feedback before retrying. Ordinary uploads remain available.',
         'NOT_FOUND (exit 4): the resource does not exist in the scanned scope.',
-        'ACTIVE_VERSION_MULTIPLE_TRACKS (exit 4, status 409): versions activate found more than one existing traffic track during its GET preflight and sent no PATCH.',
+        'ACTIVE_VERSION_MULTIPLE_TRACKS (exit 4, status 409): versions activate found that the requested version cannot replace the main track in the current allocation and sent no PATCH.',
         'WAIT_TIMEOUT (exit 5, retryable): --wait exceeded --wait-timeout-ms; details holds the last observed state, resource, and recovery.resume_poll {command, arguments} for polling the existing ID. The operation continues server-side; no local operation checkpoint is stored.',
         'ASYNC_OPERATION_FAILED (exit 5, not retryable): --wait observed a terminal failure state; details includes final_state and the final resource.',
         'VERSION_UPLOAD_WAIT_FAILED (exit mirrors the cause, not retryable): the upload succeeded but polling failed (including the wait deadline) or the successful response had no usable ID. details preserves normalized creation data and provides recovery.resume_poll when an ID exists or recovery.inspect_created_version otherwise. Do not upload again.',
@@ -779,9 +779,9 @@ export function workflowsDocument (): Record<string, unknown> {
         'poki reviews request --version VERSION_ID --developer-notes "..." — the server requires an approved game and version state done.',
         'Poll poki reviews list --version VERSION_ID until the review status is approved; approval is a human backend workflow and can take days, so use a long explicit deadline and preserve the last status so polling can be resumed.',
         'poki games readiness reports current backend blockers and candidate versions without applying dashboard-only eligibility.',
-        'poki versions activate VERSION_ID --yes sends 100 percent of public traffic to the version; use its offline --dry-run first and remember that executable remains unknown until backend execution.'
+        'poki versions activate VERSION_ID --yes sets the main version and preserves independent test traffic; use its offline --dry-run first and remember that executable remains unknown until backend execution.'
       ],
-      rollback: 'versions activate returns meta.previous_tracks; to roll back, activate the version_id it lists for the public track.'
+      rollback: 'Inspect versions current before rolling back. In meta.previous_tracks, find the main track where ab_test_id is null and activate its version_id.'
     },
     polling: {
       wait_flag: 'Prefer --wait over manual polling where supported: versions get/upload, player-feedback-questions get/create, and media-kit get/upload. Success adds meta.wait {final_state, polls, waited_ms}; a terminal failure reports the final resource. Standalone read deadlines raise retryable WAIT_TIMEOUT. Retryable polling failures include details.recovery.resume_poll with command and arguments (an array for Media Kit assets). Resume commands preserve resource IDs, game scope, poll pacing, and explicit request timeouts. Operations live server-side; the CLI stores no local operation checkpoints. After a create/upload succeeded, polling failures including timeouts preserve creation recovery and are non-retryable: execute the recovery command instead of replaying the mutation.',

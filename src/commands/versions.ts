@@ -12,6 +12,7 @@ import { jsonApiDocument, jsonValueKind, normalizeJsonApiResource, normalizeJson
 import { listCapabilities } from '../list-capabilities'
 import { isRecord } from '../json'
 import { getProjectGameId, readProjectConfig } from '../project'
+import { replaceableMainTrack } from '../readiness'
 import { DEFAULT_DOWNLOAD_TIMEOUT_MS } from '../timeouts'
 import { appendUploadFile } from '../uploads'
 import { createZip } from '../zipfile'
@@ -167,10 +168,9 @@ function mutationOutcomeIsUncertain (error: unknown): boolean {
 function activationRecovery (
   gameID: string,
   previousTracks: unknown[],
-  requestedTracks: unknown[]
+  requestedTracks: unknown[],
+  previousVersionID: unknown
 ): Record<string, unknown> {
-  const previous = previousTracks.length === 1 && isRecord(previousTracks[0]) ? previousTracks[0] : undefined
-  const canRestoreExactly = previous?.track === 'public' && typeof previous.version_id === 'string' && previous.version_id !== '' && previous.weight === 100
   return {
     inspect_current_allocation: {
       required_before_next_mutation: true,
@@ -181,17 +181,17 @@ function activationRecovery (
         requested_tracks: requestedTracks
       }
     },
-    restore_previous_allocation: canRestoreExactly
+    restore_previous_allocation: typeof previousVersionID === 'string' && previousVersionID !== ''
       ? {
           available_via_cli: true,
           condition: 'only_after_inspection_confirms_the_requested_allocation_is_active_and_rollback_is_desired',
           command: 'poki',
-          arguments: ['versions', 'activate', String(previous.version_id), '--game', gameID, '--yes', '--format', 'json']
+          arguments: ['versions', 'activate', previousVersionID, '--game', gameID, '--yes', '--format', 'json']
         }
       : {
           available_via_cli: false,
           condition: 'manual_recovery_only_after_current_state_inspection',
-          reason: 'versions activate can restore exactly only a previous single public track at weight 100; preserve details.previous_tracks for coordinated recovery.'
+          reason: 'The CLI cannot restore this allocation exactly. Keep details.previous_tracks for manual recovery.'
         }
   }
 }
@@ -441,37 +441,42 @@ export function registerVersionCommands (yargs: Argv, api: ApiClient): Argv {
       const id = String(argv.versionId)
       await renderMutation(api, argv, { method: 'POST', path: gamePath(argv.game, 'versions', id, '_unarchive'), expected: { type: 'game_versions', id }, behavior: { sideEffects: ['Returns the version to active lists.'] }, action: { result: { type: 'game_versions', id, action: 'unarchived' }, preferResponse: true } })
     })
-    .command('activate <version-id>', 'Send all public traffic to a backend-eligible version', activate => withGameMutationOptions(activate, projectGameId, 'Parent Poki for Developers game ID', { destructive: true })
+    .command('activate <version-id>', 'Activate a main version and preserve eligible A/B test traffic', activate => withGameMutationOptions(activate, projectGameId, 'Parent Poki for Developers game ID', { destructive: true })
       .positional('version-id', { describe: 'Version ID; the backend requires state done and, depending on permissions, an approved review', type: 'string', demandOption: true }), async argv => {
       requireConfirmation(argv, 'Activating a version')
       const gameID = String(argv.game)
       const path = gamePath(gameID)
-      const publicTrack = { track: 'public', version_id: String(argv.versionId), weight: 100 }
-      if (mutationPreview('PATCH', path, jsonApiDocument('games', { tracks: [publicTrack] }, gameID), argv, {
+      const publicTrack = { ab_test_id: null, version_id: String(argv.versionId), weight: 100 }
+      const body = jsonApiDocument('games', { tracks: [publicTrack] }, gameID)
+      if (mutationPreview('PATCH', path, body, argv, {
         destructive: true,
         nonAtomic: true,
         sideEffects: [
-          'Replaces the public traffic allocation with this version at 100%.',
-          'Execution first fetches the game and rejects activation when multiple tracks currently exist; this offline preview cannot validate that state.'
+          'Sets the main public version and preserves any independent A/B test allocation.',
+          'Execution checks whether the current allocation permits this release. The offline preview cannot validate that state.'
         ]
       })) return
       const current = await readExpectedResource(api, path, argv, { type: 'games', id: gameID }, 'game preflight')
       const previousTracks = readGameTrackAllocation(current, 'game preflight')
-      if (previousTracks.length > 1) {
-        throw new CliError('ACTIVE_VERSION_MULTIPLE_TRACKS', 'The active version cannot be changed while multiple tracks exist.', 4, {
+      const mainTrack = replaceableMainTrack(previousTracks)
+      if (previousTracks.length > 1 && (mainTrack === undefined || previousTracks.some(track => isRecord(track) && track.version_id === publicTrack.version_id))) {
+        throw new CliError('ACTIVE_VERSION_MULTIPLE_TRACKS', 'This version cannot replace the main version in the current allocation.', 4, {
           status: 409,
           details: { game_id: gameID, track_count: previousTracks.length, tracks: previousTracks },
-          hint: 'Use game-ab-tests list and game-ab-tests stop TEST_ID --yes to resolve an active experiment before activating a version.'
+          hint: mainTrack === undefined
+            ? 'If the main version is part of an A/B test, no version can be activated until the test ends. Use game-ab-tests list and game-ab-tests stop TEST_ID --yes to stop it.'
+            : 'This version is already live. Choose a version that is not in the current allocation, see versions current.'
         })
       }
-      const body = jsonApiDocument('games', { tracks: [publicTrack] }, gameID)
       let result: unknown
       try {
         result = await mutateResource(api, 'PATCH', path, body, argv, { type: 'games', id: gameID })
       } catch (error) {
         if (!mutationOutcomeIsUncertain(error)) throw error
         const original = error instanceof CliError ? error : undefined
-        const requestedTracks = [publicTrack]
+        const requestedTracks = previousTracks.length > 1
+          ? previousTracks.map(track => track === mainTrack ? { ...mainTrack, version_id: publicTrack.version_id } : track)
+          : [publicTrack]
         throw new CliError('VERSION_ACTIVATION_OUTCOME_UNKNOWN', 'The activation PATCH may have committed, so the current traffic allocation is unknown.', original?.exitCode ?? 5, {
           status: original?.status,
           retryable: false,
@@ -484,7 +489,7 @@ export function registerVersionCommands (yargs: Argv, api: ApiClient): Argv {
             requested_version_id: String(argv.versionId),
             previous_tracks: previousTracks,
             requested_tracks: requestedTracks,
-            recovery: activationRecovery(gameID, previousTracks, requestedTracks),
+            recovery: activationRecovery(gameID, previousTracks, requestedTracks, mainTrack?.version_id),
             cause: safeErrorCause(error)
           }
         })

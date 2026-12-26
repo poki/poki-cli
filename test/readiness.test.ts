@@ -9,7 +9,7 @@ void test('game readiness follows the developer-owned track-editor permission br
     id: 'game-1',
     approved: true,
     team_id: 'team-1',
-    tracks: [{ track: 'public', version_id: 'old', weight: 100 }],
+    tracks: [{ ab_test_id: null, version_id: 'old', weight: 100 }],
     versions: [{ id: 'version-1', state: 'done', cached_latest_review_status: 'rejected', inspector_checklist: { ...playtestPassed, 'sdk-basics-gameplay-start': 'PASSED' } }]
   }
   const user = { id: 'user-1', team_id: 'team-1' }
@@ -18,6 +18,23 @@ void test('game readiness follows the developer-owned track-editor permission br
   assert.equal(readiness.operations.versions_activate.ready, true)
   assert.deepEqual(readiness.operations.versions_activate.candidate_version_ids, ['version-1'])
   assert.deepEqual(readiness.operations.versions_activate.blockers, [])
+
+  const split = {
+    ...game,
+    tracks: ['old', 'A', 'B'].map(versionId => ({ ab_test_id: versionId === 'old' ? null : 'test', version_id: versionId, weight: versionId === 'old' ? 80 : 10 })),
+    versions: ['old', 'A', 'B', 'new'].map(id => ({ id, state: 'done' }))
+  }
+  const independent = gameReadiness(split, user, ['can_edit_owned_game_tracks']) as typeof readiness
+  assert.equal(independent.operations.versions_activate.status, 'ready')
+  assert.deepEqual(independent.operations.versions_activate.candidate_version_ids, ['new'])
+
+  for (const [testedGame, message] of [
+    [{ ...split, versions: split.versions.filter(version => version.id !== 'new') }, /outside the current A\/B test/],
+    [{ ...game, versions: [] }, /state done/]
+  ] as const) {
+    const blocked = gameReadiness(testedGame, user, ['can_edit_owned_game_tracks']) as { operations: { versions_activate: { blockers: Array<{ code: string, message: string }> } } }
+    assert.match(blocked.operations.versions_activate.blockers.find(blocker => blocker.code === 'NO_DONE_VERSION')?.message ?? '', message)
+  }
 
   const otherTeam = { id: 'user-2', team_id: 'team-2' }
   const outsideDeveloperBoundary = gameReadiness(game, otherTeam, ['can_edit_all_games', 'can_edit_all_game_tracks']) as typeof readiness
@@ -59,7 +76,7 @@ void test('games readiness still reports observed state when an unrelated game a
             // value is unreadable. Dropping the rest of the game with it would
             // report ownership, versions, and requests that do exist as absent.
             annotations: { engine: 5 },
-            tracks: [{ track: 'public', version_id: 'version-1', weight: 100 }]
+            tracks: [{ ab_test_id: null, version_id: 'version-1', weight: 100 }]
           },
           relationships: {
             versions: {
@@ -130,7 +147,7 @@ void test('games readiness fails closed instead of reporting unreadable fields a
           id: 'game-1',
           attributes: {
             team_id: 'team-1',
-            tracks: [{ track: 'public', version_id: 'version-1', weight: 'unreadable-weight-secret' }]
+            tracks: [{ ab_test_id: null, version_id: 'version-1', weight: 'unreadable-weight-secret' }]
           }
         }
       },
@@ -202,8 +219,8 @@ void test('games readiness reports only visible backend mutation conditions and 
             team_id: 'team-1',
             uploader_id: 'user-1',
             tracks: [
-              { track: 'weighted', version_id: 'version-3', weight: 100 },
-              { track: 'public', version_id: 'version-1', weight: 100 }
+              { ab_test_id: 'test', version_id: 'version-3', weight: 100 },
+              { ab_test_id: null, version_id: 'version-1', weight: 100 }
             ]
           },
           relationships: {

@@ -22,6 +22,10 @@ void test('A/B commands expose offline help, previews, and validation without pe
       assert.equal(body.destructive, true)
       assert.equal(body.request.method, action === 'delete' ? 'DELETE' : 'POST')
       assert.equal(body.request.path, `/games/game-1/${group === 'game-ab-tests' ? 'ab_tests' : 'game_thumbnail_ab_tests'}/test-1${action === 'delete' ? '' : `/@${action}`}`)
+      if (group === 'game-ab-tests' && action === 'stop') {
+        assert.match(body.side_effects[0], /100% of traffic to the current main version/)
+        assert.deepEqual(commandSpec([group, action])?.side_effects, body.side_effects)
+      }
     }
   }
   for (const args of [
