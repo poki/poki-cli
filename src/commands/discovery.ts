@@ -2,10 +2,12 @@ import type { Argv } from 'yargs'
 
 import { ApiClient } from '../api'
 import { getAuthStatus } from '../auth'
+import { compatibilityReport } from '../compatibility'
+import { compatibilityListOption } from '../docs/commands'
 import { AUTH_LOGIN_USER_ACTION_HINT } from '../errors'
 import { readProjectConfigContext } from '../project'
 import { CLI_VERSION } from '../version'
-import { getResource, render, withFormatOption, withOutputOptions } from './common'
+import { applySpecOption, getResource, render, requestTimeout, withFormatOption, withOutputOptions, withRequestOptions } from './common'
 
 export function registerDiscoveryCommands (yargs: Argv, api: ApiClient): Argv {
   return yargs
@@ -32,6 +34,10 @@ export function registerDiscoveryCommands (yargs: Argv, api: ApiClient): Argv {
         offline: true,
         ...(hints.length === 0 ? {} : { hints })
       }, argv)
+    })
+    .command('compatibility [section]', 'Check Poki player device support before choosing game APIs and fallbacks', command => applySpecOption(withRequestOptions(command), compatibilityListOption)
+      .positional('section', { type: 'string', describe: 'Exact top-level key from the player device report' }), async argv => {
+      render(await compatibilityReport(argv.section, argv.list === true, requestTimeout(argv) ?? api.timeoutMs), argv)
     })
     .command('whoami', 'Return the authenticated Poki for Developers user, team relationship, and exact permission identifiers', whoami => withOutputOptions(whoami), async argv => {
       render(await getResource(api, '/users/@me', argv, { type: 'users' }, 'current-user read'), argv)
