@@ -169,7 +169,8 @@ const structuredRulesByPath: Readonly<Record<string, ValueRule>> = {
     item: {
       kind: 'object',
       fields: {
-        track: stringRule,
+        ab_test_id: { kind: 'string', nullable: true },
+        device: stringRule,
         version_id: stringRule,
         weight: integerRule
       }

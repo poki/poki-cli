@@ -139,8 +139,8 @@ void test('--wait reports version and feedback terminal failures as non-retryabl
 
 void test('versions current reports the public version and the full track allocation', async t => {
   const tracks = [
-    { track: 'public', version_id: 'V1', weight: 100 },
-    { track: 'weighted', version_id: 'V2', weight: 100 }
+    { ab_test_id: null, version_id: 'V1', weight: 100 },
+    { ab_test_id: 'test', version_id: 'V2', weight: 100 }
   ]
   const { env } = await apiHarness(t, (req, res) => {
     assert.equal(req.method, 'GET')
