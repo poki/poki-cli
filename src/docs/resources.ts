@@ -135,7 +135,7 @@ export const gamesDocumentation: ResourceDocumentation = {
     field('custom_content_security_policy', 'string', 'read-only', 'Server-managed Content Security Policy for the game build.'),
     field('thumbnail_url', 'string', 'read-only', 'Public URL of the current processed thumbnail.'),
     field('annotations', 'object', 'editable', `Game metadata map. Only engine is editable. ${gameEngineInput} The server preserves other annotation keys.`),
-    field('suggested_description', 'string', 'editable', 'Developer-proposed public description, at most 65535 UTF-8 bytes.'),
+    field('suggested_description', 'string', 'editable', 'Developer-proposed public description, at most 4096 characters.'),
     field('genre', 'integer|null', 'editable', 'Main genre ID from poki categories list. Choose a category with category_type genre.'),
     field('categories', 'string', 'editable', 'Comma-separated additional category IDs. Updating this field replaces the entire selection of additional categories.'),
     field('tracks', 'array<object>', 'read-only', 'Traffic allocation entries containing track, version_id, and weight. versions activate supports games with at most one existing track and replaces the allocation with one public track.'),

@@ -9,7 +9,7 @@ export function addGameCommandSpecs ({ add, apiAction, argument, dataOption, exa
     option('--favorite', 'boolean', 'Favorite for the current user only; --no-favorite removes it.'),
     option('--engine', 'string', gameEngineInput),
     option('--privacy-policy-url', 'string', 'Public privacy-policy URL with a supported network scheme and no whitespace.'),
-    option('--suggested-description', 'string', 'Developer-suggested public game description, at most 65535 UTF-8 bytes.'),
+    option('--suggested-description', 'string', 'Developer-suggested public game description, at most 4096 characters.'),
     option('--genre', 'integer', 'Main genre ID from poki categories list.'),
     option('--category', 'integer', 'Additional category ID, including at least one other genre. Exclude the main genre.', { repeatable: true })
   ]
