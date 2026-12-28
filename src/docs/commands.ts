@@ -6,6 +6,7 @@ import { tableCatalog } from '../data/catalog'
 import { dataRecipes } from '../data/examples'
 import { dataMetrics } from '../data/metrics'
 import type { ListCapabilities } from '../list-capabilities'
+import { REPORT_URL } from '../compatibility'
 import { audienceCatalog } from '../audiences'
 import {
   DEFAULT_DOWNLOAD_TIMEOUT_MS,
@@ -102,6 +103,7 @@ export interface CommandSpec {
     developer_commands?: Record<string, string>
   }
   output?: Record<string, unknown>
+  exit_codes?: Record<number, string>
   missing_input?: string
   network?: NetworkContract
   scope?: string
@@ -123,6 +125,7 @@ const example = (command: string, purpose: string): HelpExample => ({ command, p
 // the only documentation a user ever reads, so the declaration must not be a
 // second hand-maintained copy of the same name, description, choices and
 // default.
+export const compatibilityListOption = option('--list', 'boolean', 'List current top-level keys only. Use without a section.')
 export const formatOption = option('--format', 'enum', 'Structured output encoding.', { default: 'toon', values: ['toon', 'json'] })
 export const rawOption = option('--raw', 'boolean', 'Keep a valid backend response shape instead of normalizing it; documented command-specific enrichments may apply and successful mutation shapes are still validated.', { default: false })
 const timeoutOption = option('--timeout-ms', TIMEOUT_MILLISECONDS_RANGE, `Maximum time for each API request; accepts an ${TIMEOUT_MILLISECONDS_RANGE}; defaults to POKI_API_TIMEOUT_MS or ${String(DEFAULT_REQUEST_TIMEOUT_MS)}.`)
@@ -182,14 +185,18 @@ const jsonApiOutput = {
   shape: { data: 'resource, resources, or mutation result', meta: 'pagination, view, or operation metadata' }
 }
 
-const standardExitCodes = {
+const publicExitCodes = {
   0: 'success or help',
   2: 'invalid input or local validation failure',
-  3: `authentication required or rejected; ${AUTH_LOGIN_USER_ACTION_HINT}`,
   4: 'API request denied by permission or another client-visible rule, or resource not found',
   5: 'network, timeout, server, or invalid API response failure',
   // 128 + SIGINT, the POSIX convention for a signal-terminated process.
   130: 'interrupted by SIGINT or SIGTERM before completion; reported as INTERRUPTED'
+}
+
+const standardExitCodes = {
+  ...publicExitCodes,
+  3: `authentication required or rejected; ${AUTH_LOGIN_USER_ACTION_HINT}`
 }
 
 const bundledProvenance = {
@@ -371,6 +378,31 @@ add({
 })
 add({ path: ['version'], summary: 'Print the installed CLI version.', aliases: ['--version', '-v'], examples: [example('poki --version', 'Print only the installed version.')], network: { method: 'none', path: 'package metadata', contacts_api: false }, risk: 'offline', output: { shape: 'plain version string' } })
 add({ path: ['context'], summary: 'Describe effective project configuration, API URL, timeout, CLI version, and offline auth status.', options: [formatOption], behavior: ['Reports the exact configuration source and absolute path. A malformed poki.json is an error and never falls back silently.'], examples: [example('poki context --format json', 'Resolve the project and authentication context without network access.')], network: { method: 'none', path: 'poki.json, package.json, and auth file', contacts_api: false }, risk: 'offline' })
+add({
+  path: ['compatibility'],
+  summary: 'Check player support before choosing game APIs, formats, or fallbacks.',
+  scope: 'Public Poki-wide player sample. No login or project required.',
+  arguments: [argument('section', 'Exact top-level report key. Omit for the full report.', false)],
+  options: [compatibilityListOption, ...requestOptions],
+  exit_codes: publicExitCodes,
+  behavior: [
+    'Consult the player device report when designing or reviewing a game. Check browser APIs, WebGL extensions, WebGPU, WebAssembly features, audio codecs, and image formats before requiring them or removing a fallback.',
+    'Report percentages are fractions of sampled players (0.98 means 98%). For a required API with 98% support, about 2% may need a fallback.',
+    'Treat missing features as unknown. Check support at runtime. Separate percentages do not establish how many players support a combination of features.'
+  ],
+  examples: [
+    example('poki compatibility --list', 'Discover available keys before requesting a section.'),
+    example('poki compatibility device_capabilities', 'Check browser API support before adding a dependency.'),
+    example('poki compatibility webgl', 'Check rendering versions and extensions before requiring them.')
+  ],
+  output: {
+    data: 'Full report, requested key with its original value, or key names with --list.',
+    meta: 'Report timestamp, source URL, player population, and percentage guidance. Omitted with --list.'
+  },
+  references: [{ title: 'Player device report', url: 'https://developers.poki.com/guide/player-device-report' }],
+  network: { method: 'GET', path: REPORT_URL, contacts_api: false },
+  risk: 'read_only'
+})
 apiAction(['whoami'], 'Return the current user, team relationship, and CLI-relevant developer permission identifiers.', { method: 'GET', path: '/users/@me', contacts_api: true }, ['can_read_self'], { options: outputOptions, behavior: ['The response meta.permissions array is restricted to permissions used by this developer CLI; unrelated role-wide permissions are omitted.'], side_effects: ['Updates last_seen for a non-impersonated user.'], examples: [example('poki whoami --format json', 'Read the identity and developer permissions used by CLI requests.')] })
 
 addAuthCommandSpecs(commandSpecBuilder)
@@ -526,7 +558,7 @@ export function helpDocument (path: string[], notice?: HelpNotice): Record<strin
       : {}),
     input_schema: inputSchema(spec),
     output_schema: spec.output ?? { default_format: 'toon', formats: ['toon', 'json'] },
-    exit_codes: standardExitCodes,
+    exit_codes: spec.exit_codes ?? standardExitCodes,
     help: {
       manifest: 'poki help --all',
       search: 'poki help --search TEXT',
@@ -849,7 +881,7 @@ export function updatesDocument (): Record<string, unknown> {
       boundary: 'npm runs without a shell, with a 5-second timeout and bounded output. Lookup, timeout, parse, filesystem, and npm failures are silent and never affect the original command.',
       channel: 'Only the stable latest dist-tag is compared. Equal, older, invalid, and prerelease latest values produce no notice.',
       eligible: 'Ordinary authenticated Poki API commands are eligible. The lookup finishes before their first real API request.',
-      excluded: 'Help, version, auth commands, legacy upload, Inspector uploads, context, bundled audiences, ordinary mutation --dry-run, and analytics --validate-only do not perform update network or state work. A dry-run explicitly documented as reading current API state is eligible.'
+      excluded: 'Help, version, auth commands, legacy upload, Inspector uploads, compatibility, context, bundled audiences, ordinary mutation --dry-run, and analytics --validate-only do not perform update network or state work. A dry-run explicitly documented as reading current API state is eligible.'
     },
     state: {
       file: 'update-check.json in the same absolute Poki config directory as auth.json: below XDG_CONFIG_HOME/poki, LOCALAPPDATA/Poki, or the absolute home fallback.',
