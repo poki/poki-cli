@@ -3,7 +3,7 @@ import type { Argv } from 'yargs'
 import { ApiClient } from '../api'
 import { gameEngineInput, gamesDocumentation } from '../docs/resources'
 import { CliError, inputError } from '../errors'
-import { requireChanges } from '../input'
+import { characterCount, requireChanges } from '../input'
 import { isRecord } from '../json'
 import { jsonApiDocument, unreadableFields, unreadableFieldsReport } from '../jsonapi'
 import { listCapabilities } from '../list-capabilities'
@@ -63,7 +63,7 @@ function validateGameMutationData (data: Record<string, unknown>): void {
   }
   if (data.suggested_description !== undefined) {
     if (typeof data.suggested_description !== 'string') throw inputError('suggested_description must be a string.')
-    if (Buffer.byteLength(data.suggested_description, 'utf8') > 65535) throw inputError('suggested_description must contain at most 65535 UTF-8 bytes.')
+    if (characterCount(data.suggested_description.trim()) > 4096) throw inputError('suggested_description must contain at most 4096 characters.')
   }
   if (data.genre !== undefined && (!Number.isSafeInteger(data.genre) || Number(data.genre) <= 0)) {
     throw inputError('genre must be a positive integer ID from poki categories list.')
@@ -150,7 +150,7 @@ function withGameFieldOptions (yargs: Argv): Argv {
       type: 'string'
     })
     .option('suggested-description', {
-      describe: 'Developer-suggested public game description, at most 65535 UTF-8 bytes',
+      describe: 'Developer-suggested public game description, at most 4096 characters',
       type: 'string'
     })
     .option('genre', { describe: 'Main genre ID from poki categories list', type: 'number' })

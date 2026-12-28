@@ -1382,7 +1382,7 @@ void test('mutation text limits accept Unicode boundaries and reject oversized f
     },
     { command: ['playtest-requests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
     { command: ['player-fit-tests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
-    { command: ['games', 'update', 'g'], flag: '--suggested-description', field: 'suggested_description', valid: notes, invalid: oversizedNotes, limit: '65535 UTF-8 bytes' },
+    { command: ['games', 'update', 'g'], flag: '--suggested-description', field: 'suggested_description', valid: '  ' + '😀'.repeat(4096) + '  ', invalid: '😀'.repeat(4097), limit: '4096 characters' },
     ...[
       ['play-store-url', 'play_store_url', 'https://play.google.com/store/apps/details?id=app&x='],
       ['apple-store-url', 'apple_store_url', 'https://apps.apple.com/app/id1?x='],
