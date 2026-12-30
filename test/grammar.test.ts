@@ -569,9 +569,7 @@ void test('analytics include exposes only reviewed developer resource types', ()
   assert.deepEqual(includeResourceTypes, [
     'game_versions',
     'games',
-    'player_feedback_questions',
-    'teams',
-    'users'
+    'teams'
   ])
 
   for (const type of [
@@ -581,13 +579,24 @@ void test('analytics include exposes only reviewed developer resource types', ()
     'invoices',
     'minimum_guarantees',
     'one_off_payments',
-    'upfront_payments'
+    'player_feedback_questions',
+    'upfront_payments',
+    'users'
   ]) {
     assert.throws(
       () => validateDataQuery(baseQuery({ include: { resource_id: { type } } })),
       /must be a supported resource type/,
       type
     )
+  }
+})
+
+void test('team-scoped queries reserve the team_id alias for the team_id field', () => {
+  const from = 'dbt_p4d_gameplays'
+  validateDataQuery({ from, select: [{ field: 'team_id', alias: 'team_id' }] })
+  validateDataQuery({ from: 'table_update_times', select: [{ constant: 'example', alias: 'team_id' }] })
+  for (const expression of [{ field: 'p4d_game_id' }, { constant: 'example' }]) {
+    assert.throws(() => validateDataQuery({ from, select: [{ ...expression, alias: 'team_id' }] }), /cannot alias.*team_id/)
   }
 })
 

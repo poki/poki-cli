@@ -30,9 +30,7 @@ export const rootKeys = ['from', 'select', 'where', 'group', 'order', 'limit', '
 export const includeResourceTypes = [
   'game_versions',
   'games',
-  'player_feedback_questions',
-  'teams',
-  'users'
+  'teams'
 ] as const
 
 const funnelHashTable = 'dbt_p4d_game_events_funnel_v2'
@@ -57,7 +55,7 @@ export const queryDescription = {
     order: 'Array of {field, direction?: "asc|desc", numeric?: boolean}. Numeric ordering treats embedded numbers naturally.',
     limit: 'Positive safe integer row limit (at most 9007199254740991); the server defaults to 10000.',
     offset: 'Non-negative safe integer row offset (at most 9007199254740991).',
-    include: `Map of a selected output column name (the alias when set) to {type: RESOURCE_TYPE}. Valid types: ${includeResourceTypes.join(', ')}. Each row's column value is used as a resource ID; IDs with no match are silently omitted from the response included map.`
+    include: `Map of a selected output column name (the alias when set) to {type: RESOURCE_TYPE}. Valid types: ${includeResourceTypes.join(', ')}. Each row's column value is used as a resource ID; only resources owned by your team are returned. IDs with no match are silently omitted from the response included map.`
   },
   joins: joinPolicy,
   aggregation: {
@@ -191,6 +189,7 @@ export const queryDescription = {
   security: [
     'Fields and aliases use lowercase letters, digits, underscores, dots, and supported join qualification.',
     'Any field segment beginning with _ is internal and unavailable.',
+    'On team-scoped tables, only the team_id field may use the alias team_id.',
     'Most normal-user queries must provide a top-level ["team_id", "==", "<own-team-id>"] condition; the API determines which tables are exceptions.',
     'Qualified fields activate only joins supported by the server.',
     'Access failures surface as 404 responses rather than 403.',
@@ -729,6 +728,9 @@ export function validateDataQuery (query: Record<string, unknown>): void {
   query.select.forEach((statement, index) => {
     if (!isRecord(statement)) throw inputError(`select[${index}] must be an object.`)
     validateSelectStatement(statement, `select[${index}]`, 'top_level')
+    if (query.from !== 'table_update_times' && statement.alias === 'team_id' && statement.field !== 'team_id') {
+      throw inputError(`select[${index}] cannot alias another expression as team_id on a team-scoped table.`)
+    }
     const outputName = resolvedSelectOutputName(statement)
     if (typeof outputName === 'string') {
       const previousIndex = outputNames.get(outputName)
