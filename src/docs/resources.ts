@@ -54,7 +54,7 @@ const supplementalDetails: Record<string, {
   'games.tracks': { input_behavior: 'Not editable through games update. versions activate replaces the allocation with one public track, and the backend rejects activation while multiple tracks already exist. Weights within each track must total 100.' },
   'games.cached_median_download_size': { unit: 'bytes' },
   'games.content_moderation_status': { enum_values: ['pending', 'pass', 'fail', 'defer'] },
-  'games.categories': { interpretation: 'Use IDs from poki categories list. Include at least one additional genre and exclude the main genre. Other choices are mechanics, themes and modes.' },
+  'games.categories': { interpretation: 'Use IDs from poki categories list. Choose at least one additional category and exclude the main genre. Allowed category_type values are genre, mechanic, theme, mode, audience, difficulty, type and editorial.' },
   'versions.state': { enum_values: ['created', 'accepting', 'validating', 'uploading', 'processing', 'optimizing', 'done', 'error'] },
   'versions.cached_latest_review_status': { enum_values: ['pending', 'approved', 'rejected', 'closed'] },
   'version-activations.activated_at': { interpretation: 'Activation events are chronological point events, not interval boundaries. Split allocations and other track transitions may be absent, so adjacent events do not prove continuous version state.' },
