@@ -148,7 +148,7 @@ void test('auth status decodes stored JWT expiry offline and reports refreshabil
   writeFileSync(join(config, 'auth.json'), JSON.stringify({
     access_type: 'Bearer',
     access_token: token,
-    refresh_token: 'refresh-1'
+    refresh_token: fabricatedJwt({ exp: 2000000000 })
   }))
   const refreshable = await runCli(['auth', 'status', '--format', 'json'], { env: configHomeEnvironment(directory) })
   assert.equal(refreshable.code, 0, refreshable.stderr)
@@ -159,6 +159,7 @@ void test('auth status decodes stored JWT expiry offline and reports refreshabil
     access_type: 'Bearer',
     expires_at: '2001-09-09T01:46:40.000Z',
     expired: true,
+    refresh_expires_at: '2033-05-18T03:33:20.000Z',
     refreshable: true
   })
 
@@ -166,6 +167,7 @@ void test('auth status decodes stored JWT expiry offline and reports refreshabil
   const unrefreshable = await runCli(['auth', 'status', '--format', 'json'], { env: configHomeEnvironment(directory) })
   assert.equal(unrefreshable.code, 0, unrefreshable.stderr)
   assert.equal(JSON.parse(unrefreshable.stdout).expired, true)
+  assert.equal(JSON.parse(unrefreshable.stdout).refresh_expires_at, undefined)
   assert.equal(JSON.parse(unrefreshable.stdout).refreshable, false)
 
   const invalidExpiry = fabricatedJwt({ sub: 'user-1', exp: 'not-a-number' })
