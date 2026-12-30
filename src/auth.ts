@@ -67,6 +67,7 @@ export interface AuthStatus {
   access_type?: string
   expires_at?: string
   expired?: boolean
+  refresh_expires_at?: string
   refreshable: boolean
 }
 
@@ -147,6 +148,7 @@ export function getAuthStatus (): AuthStatus {
   }
 
   const expiry = tokenExpiry(config.access_token)
+  const refreshExpiry = tokenExpiry(config.refresh_token)
   const expired = expiry !== undefined && expiry <= Date.now()
   const accessType = config.access_type ?? 'Bearer'
   return {
@@ -160,6 +162,7 @@ export function getAuthStatus (): AuthStatus {
           expires_at: new Date(expiry).toISOString(),
           expired
         }),
+    ...(refreshExpiry === undefined ? {} : { refresh_expires_at: new Date(refreshExpiry).toISOString() }),
     refreshable: config.refresh_token !== undefined
   }
 }
