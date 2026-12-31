@@ -20,6 +20,13 @@ function stringField (record: Record<string, unknown>, field: string): string | 
   return value === undefined || value === null || String(value) === '' ? undefined : String(value)
 }
 
+export function replaceableMainTrack (tracks: unknown[]): Record<string, unknown> | undefined {
+  const main = tracks.find((track): track is Record<string, unknown> => isRecord(track) && track.ab_test_id === null)
+  if (tracks.length === 1 && main?.weight === 100) return main
+  if (tracks.length === 3 && tracks.filter(track => isRecord(track) && typeof track.ab_test_id === 'string').length === 2) return main
+  return undefined
+}
+
 interface ReadinessBlocker {
   code: string
   message: string
@@ -109,12 +116,12 @@ export function gameReadiness (
 
   const releaseStatus = isRecord(game.content_metadata) ? game.content_metadata.release_status : undefined
   const liveTest = releaseStatus === 'live-test' || releaseStatus === 'live-test-with-content-restrictions'
-  // versions activate always sets one public track at 100%, which the
-  // Live Test grant allows without general permission to edit tracks.
   const canActivateDirectly = hasOwnedPermission('can_edit_owned_game_tracks') ||
     (liveTest && hasOwnedPermission('can_activate_owned_live_test_versions'))
   const canActivateApproved = ownsGame && permissions.has('can_activate_approved_versions')
-  const doneVersions = versions.filter(version => version.state === 'done')
+  const mainTrack = replaceableMainTrack(tracks)
+  const reservedVersions = tracks.length > 1 && mainTrack !== undefined ? tracks.map(track => track.version_id) : []
+  const doneVersions = versions.filter(version => version.state === 'done' && !reservedVersions.includes(idOf(version)))
   const doneVersionIDs = doneVersions.map(version => idOf(version)).filter((id): id is string => id !== undefined)
   const activationCandidates = doneVersions.filter(version => {
     return canActivateDirectly || (canActivateApproved && version.cached_latest_review_status === 'approved')
@@ -130,14 +137,14 @@ export function gameReadiness (
   if (game.approved !== true && !liveTest && !['no-link-release', '10k-test', '10k-test-with-content-restrictions'].includes(String(releaseStatus))) {
     activationBlockers.push({ code: 'GAME_NOT_APPROVED_FOR_ACTIVATION', message: 'The game must be approved or in a supported test release (no-link-release, Web Fit or Live Test) before activating versions.' })
   }
-  if (tracks.length > 1) {
-    activationBlockers.push({ code: 'ACTIVE_VERSION_MULTIPLE_TRACKS', message: 'The backend rejects active-version changes while the game has multiple tracks.' })
+  if (tracks.length > 1 && mainTrack === undefined) {
+    activationBlockers.push({ code: 'ACTIVE_VERSION_MULTIPLE_TRACKS', message: 'This allocation has no independently replaceable main version.' })
   }
   if (!canActivateDirectly && !canActivateApproved) {
     activationBlockers.push({ code: 'ACTIVATION_PERMISSION_NOT_GRANTED', message: 'The current account lacks an applicable track-edit, Live Test or approved-version activation permission for this game.' })
   }
   if (doneVersionIDs.length === 0) {
-    activationBlockers.push({ code: 'NO_DONE_VERSION', message: 'The backend requires an activated version to have state done.' })
+    activationBlockers.push({ code: 'NO_DONE_VERSION', message: reservedVersions.length > 0 ? 'Activation requires a finished version outside the current A/B test.' : 'The backend requires an activated version to have state done.' })
   }
   const activationBackendChecks = activationBlockers.length === 0 && activationCandidates.length === 0 && activationPossibleCandidates.length > 0
     ? ['The game response exposes only cached latest review status. The backend checks complete review history during activation, so these done versions cannot be classified locally.']
@@ -187,7 +194,7 @@ export function gameReadiness (
       versions_activate: operationReadiness(activationCandidates, activationBlockers, [
         moderationRequirement,
         'The game is approved or in a supported test release (no-link-release, 10k-test, live-test or the content-restricted variants of those tests).',
-        'At most one existing traffic track.',
+        'A single allocation or a replaceable main version alongside the two test versions.',
         'The selected version belongs to this game and has state done.',
         'Scoped track-edit permission, Live Test activation permission during Live Test, or approved-version activation permission plus an approved review.'
       ], activationBackendChecks, {

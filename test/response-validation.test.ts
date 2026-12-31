@@ -340,7 +340,7 @@ void test('--raw validates mutation success documents and preserves non-atomic u
     data: {
       type: 'games',
       id: 'g',
-      attributes: { tracks: [{ track: 'public', version_id: 'OLD', weight: 100 }] },
+      attributes: { tracks: [{ ab_test_id: null, version_id: 'OLD', weight: 100 }] },
       relationships: {
         versions: { data: [{ type: 'game_versions', id: 'V' }] },
         playtest_requests: { data: [{ type: 'playtest_requests', id: 'R' }] }

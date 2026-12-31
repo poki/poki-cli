@@ -172,7 +172,7 @@ void test('unreadable fields of expanded resources are reported next to the read
         title: 'Example',
         team_id: 'team-1',
         annotations: { engine: 5 },
-        tracks: [{ track: 'public', version_id: 'version-1', weight: 100 }]
+        tracks: [{ ab_test_id: null, version_id: 'version-1', weight: 100 }]
       },
       relationships: {
         versions: { data: [{ type: 'game_versions', id: 'version-1' }] },
@@ -195,7 +195,7 @@ void test('unreadable fields of expanded resources are reported next to the read
     id: 'game-1',
     title: 'Example',
     team_id: 'team-1',
-    tracks: [{ track: 'public', version_id: 'version-1', weight: 100 }],
+    tracks: [{ ab_test_id: null, version_id: 'version-1', weight: 100 }],
     versions: [{ type: 'game_versions', id: 'version-1', state: 'done' }],
     playtest_requests: [{ type: 'playtest_requests', id: 'request-1', version_id: 'version-1' }]
   })
@@ -448,7 +448,7 @@ void test('structured resource fields use nested allowlists while arbitrary JSON
       attributes: {
         annotations: { engine: 'phaser', internal_annotation: 'private' },
         tracks: [{
-          track: 'public',
+          ab_test_id: null,
           version_id: 'version-1',
           weight: 100,
           internal_allocation_id: 'private'
@@ -465,7 +465,7 @@ void test('structured resource fields use nested allowlists while arbitrary JSON
     type: 'games',
     id: 'game-1',
     annotations: { engine: 'phaser' },
-    tracks: [{ track: 'public', version_id: 'version-1', weight: 100 }],
+    tracks: [{ ab_test_id: null, version_id: 'version-1', weight: 100 }],
     content_metadata: {
       content_game_id: 123,
       rating: { up_count: 4, down_count: 1, rating: 0.8 }

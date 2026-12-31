@@ -134,7 +134,7 @@ export function registerABTestCommands (yargs: Argv, api: ApiClient): Argv {
             ? 'Starts the experiment and changes live variant exposure.'
             : action === 'delete'
               ? 'Deletes a draft test; active tests must be stopped instead.'
-              : thumbnail ? 'Cancels the experiment; does not apply the winning thumbnail.' : 'Cancels the experiment and restores the pre-test public version (falling back to variant A).'
+              : thumbnail ? 'Cancels the experiment; does not apply the winning thumbnail.' : 'Cancels the experiment and sends 100% of traffic to the current main version.'
           await renderMutation(api, argv, { method: action === 'delete' ? 'DELETE' : 'POST', path, expected: { type, id }, behavior: { destructive: true, sideEffects: [effect] }, action: { result: { type, id, action }, preferResponse: true } })
         })
       }

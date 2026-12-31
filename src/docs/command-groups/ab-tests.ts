@@ -43,7 +43,7 @@ export function addABTestCommandSpecs ({ apiAction, argument, dataOption, exampl
       ? 'The game must be approved or in Live Test. Unapproved games must pass content moderation.'
       : 'Both versions need an approved review unless the caller is an admin or the game team has can_use_unreviewed_versions_in_ab_tests. Eligibility is checked again when starting a draft.'
     for (const action of ['start', 'stop', 'delete'] as const) {
-      const effect = action === 'start' ? 'Starts the experiment and changes live variant exposure.' : action === 'delete' ? 'Deletes a draft; active experiments must be stopped instead.' : thumbnail ? 'Cancels the experiment without applying a winner. Use game-change-requests create --thumbnail-ab-test-id for an eligible completed winner.' : 'Cancels the experiment and restores its pre-test public version, falling back to variant A. You can then run versions activate.'
+      const effect = action === 'start' ? 'Starts the experiment and changes live variant exposure.' : action === 'delete' ? 'Deletes a draft; active experiments must be stopped instead.' : thumbnail ? 'Cancels the experiment without applying a winner. Use game-change-requests create --thumbnail-ab-test-id for an eligible completed winner.' : 'Cancels the experiment and sends 100% of traffic to the current main version.'
       apiAction([command, action], `${action} an experiment.`, { method: action === 'delete' ? 'DELETE' : 'POST', path: `${path}/:testID${action === 'delete' ? '' : `/@${action}`}`, contacts_api: true }, [edit], {
         permission_logic: permissionLogic(edit),
         arguments: [argument('test-id', 'A/B test ID.')],

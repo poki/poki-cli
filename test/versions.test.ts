@@ -212,7 +212,7 @@ void test('versions activate replaces a single existing track and reports the pr
   let requests = 0
   const observed: Array<{ method?: string, path?: string, body?: unknown }> = []
   const previousTracks = [
-    { track: 'public', version_id: 'OLD', weight: 100 }
+    { ab_test_id: null, version_id: 'OLD', weight: 100 }
   ]
   // The test server callback intentionally owns its async request lifecycle.
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
@@ -235,7 +235,7 @@ void test('versions activate replaces a single existing track and reports the pr
       type: 'games',
       id: 'g',
       attributes: {
-        tracks: [{ track: 'public', version_id: 'V', weight: 100 }]
+        tracks: [{ ab_test_id: null, version_id: 'V', weight: 100 }]
       }
     }
   })
@@ -253,7 +253,7 @@ void test('versions activate replaces a single existing track and reports the pr
   assert.equal(previewDocument.validation.scope, 'local_input_only')
   assert.equal(previewDocument.validation.resource_state_validated, false)
   assert.equal(previewDocument.executable, 'unknown')
-  assert.deepEqual(previewDocument.request.body.data.attributes.tracks, [{ track: 'public', version_id: 'V', weight: 100 }])
+  assert.deepEqual(previewDocument.request.body.data.attributes.tracks, [{ ab_test_id: null, version_id: 'V', weight: 100 }])
 })
 
 void test('versions activate treats an omitted tracks attribute as the legitimate empty allocation', async t => {
@@ -268,7 +268,7 @@ void test('versions activate treats an omitted tracks attribute as the legitimat
       data: {
         type: 'games',
         id: 'g',
-        attributes: { tracks: [{ track: 'public', version_id: 'V', weight: 100 }] }
+        attributes: { tracks: [{ ab_test_id: null, version_id: 'V', weight: 100 }] }
       }
     })
   }, 'versions-activate-empty-tracks')
@@ -295,8 +295,8 @@ void test('versions activate rejects a wrong game identity or malformed raw game
           id: 'g',
           attributes: {
             tracks: [
-              { track: 'public', version_id: 'OLD', weight: 100 },
-              { track: 'weighted', version_id: 'OTHER', weight: 'malformed-track-secret' }
+              { ab_test_id: null, version_id: 'OLD', weight: 100 },
+              { ab_test_id: 'test', version_id: 'OTHER', weight: 'malformed-track-secret' }
             ]
           }
         }
@@ -381,7 +381,7 @@ void test('versions current fails closed instead of reporting an unreadable allo
           type: 'games',
           id: 'g',
           attributes: {
-            tracks: [{ track: 'public', version_id: 'OLD', weight: 'malformed-track-secret' }]
+            tracks: [{ ab_test_id: null, version_id: 'OLD', weight: 'malformed-track-secret' }]
           }
         }
       },
@@ -424,7 +424,7 @@ void test('versions current fails closed instead of reporting an unreadable allo
 })
 
 void test('versions current reports a genuinely empty allocation and the public version', async t => {
-  const tracks = [{ track: 'public', version_id: 'V1', weight: 100 }]
+  const tracks = [{ ab_test_id: null, version_id: 'V1', weight: 100 }]
   const { directory, env } = await apiHarness(t, (req, res) => {
     jsonApi(res, { data: { type: 'games', id: 'g', attributes: { tracks, public_version: 'V1' } } })
   }, 'versions-current-ok')
@@ -442,8 +442,9 @@ void test('versions current reports a genuinely empty allocation and the public 
   assert.deepEqual(JSON.parse(empty.stdout).data, { game_id: 'g', tracks: [] })
 })
 
-void test('versions activate preserves allocation snapshots when the PATCH outcome is unknown', async t => {
-  const previousTracks = [{ track: 'public', version_id: 'OLD', weight: 100 }]
+void test('versions activate preserves allocation snapshots and targeting for an independent test when the PATCH outcome is unknown', async t => {
+  const variants = ['A', 'B'].map(versionId => ({ ab_test_id: 'test', version_id: versionId, device: 'mobile', weight: 50 }))
+  const previousTracks = [...variants, { ab_test_id: null, version_id: 'OLD', weight: 0 }]
   let patches = 0
   const { env } = await apiHarness(t, (req, res) => {
     if (req.method === 'GET') {
@@ -456,6 +457,11 @@ void test('versions activate preserves allocation snapshots when the PATCH outco
       meta: { secret: 'document-secret' }
     }, 503)
   }, 'versions-activate-unknown')
+
+  const reserved = await runCli(['versions', 'activate', 'A', '--game', 'g', '--yes', '--format', 'json'], { env })
+  assert.equal(JSON.parse(reserved.stderr).error.code, 'ACTIVE_VERSION_MULTIPLE_TRACKS')
+  assert.match(JSON.parse(reserved.stderr).error.hint, /already live/)
+  assert.equal(patches, 0)
 
   const result = await runCli(['versions', 'activate', 'NEW', '--game', 'g', '--yes', '--format', 'json'], { env })
   assert.equal(result.code, 5)
@@ -471,7 +477,7 @@ void test('versions activate preserves allocation snapshots when the PATCH outco
   assert.equal(error.details.game_id, 'g')
   assert.equal(error.details.requested_version_id, 'NEW')
   assert.deepEqual(error.details.previous_tracks, previousTracks)
-  assert.deepEqual(error.details.requested_tracks, [{ track: 'public', version_id: 'NEW', weight: 100 }])
+  assert.deepEqual(error.details.requested_tracks, [...variants, { ab_test_id: null, version_id: 'NEW', weight: 0 }])
   assert.deepEqual(error.details.recovery.inspect_current_allocation.arguments, [
     'versions', 'current', '--game', 'g', '--format', 'json'
   ])
@@ -487,7 +493,7 @@ void test('versions activate preserves allocation snapshots when the PATCH outco
 })
 
 void test('a redirected activation PATCH keeps the full recovery snapshot', async t => {
-  const previousTracks = [{ track: 'public', version_id: 'OLD', weight: 100 }]
+  const previousTracks = [{ ab_test_id: null, version_id: 'OLD', weight: 100 }]
   let patches = 0
   const { env } = await apiHarness(t, (req, res) => {
     if (req.method === 'GET') {
@@ -513,7 +519,7 @@ void test('a redirected activation PATCH keeps the full recovery snapshot', asyn
   assert.equal(error.retryable, false)
   assert.equal(error.details.activation_state, 'unknown')
   assert.deepEqual(error.details.previous_tracks, previousTracks)
-  assert.deepEqual(error.details.requested_tracks, [{ track: 'public', version_id: 'NEW', weight: 100 }])
+  assert.deepEqual(error.details.requested_tracks, [{ ab_test_id: null, version_id: 'NEW', weight: 100 }])
   assert.deepEqual(error.details.recovery.inspect_current_allocation.arguments, [
     'versions', 'current', '--game', 'g', '--format', 'json'
   ])
@@ -528,8 +534,8 @@ void test('a redirected activation PATCH keeps the full recovery snapshot', asyn
 void test('versions activate rejects multiple existing tracks before sending a PATCH', async t => {
   let requests = 0
   const tracks = [
-    { track: 'weighted', version_id: 'W', weight: 100 },
-    { track: 'public', version_id: 'OLD', weight: 100 }
+    { ab_test_id: 'test', version_id: 'W', weight: 100 },
+    { ab_test_id: null, version_id: 'OLD', weight: 100 }
   ]
   const { env } = await apiHarness(t, (req, res) => {
     requests++
@@ -546,6 +552,7 @@ void test('versions activate rejects multiple existing tracks before sending a P
   assert.equal(error.code, 'ACTIVE_VERSION_MULTIPLE_TRACKS')
   assert.equal(error.status, 409)
   assert.deepEqual(error.details, { game_id: 'g', track_count: 2, tracks })
+  assert.match(error.hint, /game-ab-tests stop TEST_ID --yes/)
 })
 
 void test('versions archive needs no confirmation and renders the null-body fallback', async t => {
