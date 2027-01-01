@@ -1449,6 +1449,32 @@ void test('CSP syntax and normalization are delegated to the backend', async t =
   assert.equal(received.length, 2, 'validation errors must not be retried')
 })
 
+void test('Player Fit Inspector conflicts explain how to verify SDK timing before passing checks', async t => {
+  let title = ''
+  const { env } = await apiHarness(t, (_req, res) => {
+    jsonApi(res, { errors: [{ status: '409', code: 'conflict', title }] }, 409)
+  }, 'inspector-checks')
+  const args = ['player-fit-tests', 'create', '--game', 'g', '--version', 'version-1', '--format', 'json']
+  for (title of [
+    'Open this version in Inspector and start gameplay to verify that the game preserves URL query parameters.',
+    'Call gameplayStart() when gameplay starts and verify it in Inspector.',
+    'Call gameLoadingFinished() when the game finishes loading and verify it in Inspector.'
+  ]) {
+    const result = await runCli(args, { env })
+    assert.equal(result.code, 4, result.stderr)
+    const { error } = JSON.parse(result.stderr)
+    assert.equal(error.message, title)
+    assert.equal(error.retryable, false)
+    assert.match(error.hint, /Event Log.*gameLoadingFinished\(\) screenshot.*gameplayStart\(\)/)
+    assert.match(error.hint, /Leave unverified checks unchecked/)
+    assert.ok(error.hint.endsWith('https://inspector.poki.dev/?game=poki-version-1'))
+  }
+  title = 'Inspector could not verify the URL query parameters. Preserve all launch parameters and upload a new version.'
+  const failed = await runCli(args, { env })
+  assert.equal(failed.code, 4, failed.stderr)
+  assert.equal(JSON.parse(failed.stderr).error.hint, undefined)
+})
+
 void test('Player Fit country limits include commas in repeated flags and data', async t => {
   let requests = 0
   const { env } = await apiHarness(t, (_req, res) => { requests++; res.writeHead(500); res.end() }, 'country-limits')
