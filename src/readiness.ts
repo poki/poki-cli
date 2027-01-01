@@ -51,12 +51,15 @@ function operationReadiness (
 
 const playtestChecks = ['sdk-basics-query-params-preserved', 'sdk-basics-game-loading-finished']
 const playerFitChecks = [...playtestChecks, 'sdk-basics-gameplay-start']
+const webFitChecks = [...playerFitChecks, 'mobile-optimization-playable']
 
-function inspectorCandidates (versions: Array<Record<string, unknown>>, checks: string[], blockers: ReadinessBlocker[]): {
+interface VersionCandidates {
   candidates: string[]
   backendChecks: string[]
   details: Record<string, unknown>
-} {
+}
+
+function inspectorCandidates (versions: Array<Record<string, unknown>>, checks: string[], blockers: ReadinessBlocker[]): VersionCandidates {
   const candidates: string[] = []
   const unknown: string[] = []
   const unmet: Array<{ version_id: string, checks: string[] }> = []
@@ -86,6 +89,24 @@ function inspectorCandidates (versions: Array<Record<string, unknown>>, checks: 
   }
 }
 
+function activationCandidates (versions: Array<Record<string, unknown>>, direct: boolean, approved: boolean, blockers: ReadinessBlocker[]): VersionCandidates {
+  const candidates: string[] = []
+  const possible: string[] = []
+  for (const version of versions) {
+    const id = idOf(version)
+    if (id === undefined) continue
+    if (direct || (approved && version.cached_latest_review_status === 'approved')) candidates.push(id)
+    else if (approved) possible.push(id)
+  }
+  return {
+    candidates,
+    backendChecks: blockers.length === 0 && candidates.length === 0 && possible.length > 0
+      ? ['The game response exposes only cached latest review status. The backend checks complete review history during activation, so these done versions cannot be classified locally.']
+      : [],
+    details: possible.length > 0 ? { possible_candidate_version_ids: possible } : {}
+  }
+}
+
 export function gameReadiness (
   game: Record<string, unknown>,
   user: Record<string, unknown>,
@@ -102,46 +123,43 @@ export function gameReadiness (
 
   const gameTeamID = stringField(game, 'team_id') ?? idOf(game.team)
   const userTeamID = stringField(user, 'team_id') ?? idOf(user.team)
-  const gameUploaderID = stringField(game, 'uploader_id') ?? idOf(game.uploader)
-  const userID = idOf(user)
-  const ownsGame = (gameTeamID !== undefined && gameTeamID === userTeamID) || (gameUploaderID !== undefined && gameUploaderID === userID)
+  const ownsGame = gameTeamID !== undefined && gameTeamID === userTeamID
   const hasOwnedPermission = (owned: string): boolean => ownsGame && permissions.has(owned)
 
   const releaseStatus = isRecord(game.content_metadata) ? game.content_metadata.release_status : undefined
   const liveTest = releaseStatus === 'live-test' || releaseStatus === 'live-test-with-content-restrictions'
-  // versions activate always sets one public track at 100%, which the
-  // Live Test grant allows without general permission to edit tracks.
-  const canActivateDirectly = hasOwnedPermission('can_edit_owned_game_tracks') ||
+  const webFit = releaseStatus === '10k-test' || releaseStatus === '10k-test-with-content-restrictions'
+  const canEditTracks = hasOwnedPermission('can_edit_owned_game_tracks')
+  const requiresInspector = webFit && !canEditTracks && hasOwnedPermission('can_activate_owned_web_fit_versions')
+  const canActivateDirectly = canEditTracks || requiresInspector ||
     (liveTest && hasOwnedPermission('can_activate_owned_live_test_versions'))
-  const canActivateApproved = ownsGame && permissions.has('can_activate_approved_versions')
-  const doneVersions = versions.filter(version => version.state === 'done')
-  const doneVersionIDs = doneVersions.map(version => idOf(version)).filter((id): id is string => id !== undefined)
-  const activationCandidates = doneVersions.filter(version => {
-    return canActivateDirectly || (canActivateApproved && version.cached_latest_review_status === 'approved')
-  }).map(version => idOf(version)).filter((id): id is string => id !== undefined)
-  const activationPossibleCandidates = !canActivateDirectly && canActivateApproved
-    ? doneVersionIDs.filter(id => !activationCandidates.includes(id))
-    : []
+  const canActivateApproved = hasOwnedPermission('can_activate_approved_versions')
+  const activeIDs = new Set(tracks.filter(track => track.track === 'public').map(track => track.version_id))
+  const doneVersions = versions.filter(version => {
+    const id = idOf(version)
+    return version.state === 'done' && id !== undefined && !activeIDs.has(id)
+  })
   const moderationRequirement = 'For an unapproved developer-owned game, content_moderation_status must be pass.'
   const moderationBlockers: ReadinessBlocker[] = game.approved === true || game.content_moderation_status === 'pass'
     ? []
     : [{ code: 'CONTENT_MODERATION_REQUIRED', message: 'The unapproved game has not passed content moderation. Pending, fail, defer, and missing status block this operation.' }]
   const activationBlockers: ReadinessBlocker[] = [...moderationBlockers]
-  if (game.approved !== true && !liveTest && !['no-link-release', '10k-test', '10k-test-with-content-restrictions'].includes(String(releaseStatus))) {
+  if (game.approved !== true && !liveTest && !webFit && releaseStatus !== 'no-link-release') {
     activationBlockers.push({ code: 'GAME_NOT_APPROVED_FOR_ACTIVATION', message: 'The game must be approved or in a supported test release (no-link-release, Web Fit or Live Test) before activating versions.' })
   }
   if (tracks.length > 1) {
     activationBlockers.push({ code: 'ACTIVE_VERSION_MULTIPLE_TRACKS', message: 'The backend rejects active-version changes while the game has multiple tracks.' })
   }
   if (!canActivateDirectly && !canActivateApproved) {
-    activationBlockers.push({ code: 'ACTIVATION_PERMISSION_NOT_GRANTED', message: 'The current account lacks an applicable track-edit, Live Test or approved-version activation permission for this game.' })
+    activationBlockers.push({ code: 'ACTIVATION_PERMISSION_NOT_GRANTED', message: 'The current account lacks an applicable track-edit, Web Fit, Live Test or approved-version activation permission for this game.' })
   }
-  if (doneVersionIDs.length === 0) {
-    activationBlockers.push({ code: 'NO_DONE_VERSION', message: 'The backend requires an activated version to have state done.' })
+  if (doneVersions.length === 0) {
+    activationBlockers.push({ code: 'NO_DONE_VERSION', message: 'No other version is done and available to activate.' })
   }
-  const activationBackendChecks = activationBlockers.length === 0 && activationCandidates.length === 0 && activationPossibleCandidates.length > 0
-    ? ['The game response exposes only cached latest review status. The backend checks complete review history during activation, so these done versions cannot be classified locally.']
-    : []
+
+  const activation = requiresInspector
+    ? inspectorCandidates(doneVersions, webFitChecks, activationBlockers)
+    : activationCandidates(doneVersions, canActivateDirectly, canActivateApproved, activationBlockers)
 
   const canCreatePlaytest = hasOwnedPermission('can_edit_owned_playtests')
   // Developer-visible game relationships intentionally omit hidden requests,
@@ -184,16 +202,17 @@ export function gameReadiness (
       version_count: versionIDs.length
     },
     operations: {
-      versions_activate: operationReadiness(activationCandidates, activationBlockers, [
+      versions_activate: operationReadiness(activation.candidates, activationBlockers, [
         moderationRequirement,
         'The game is approved or in a supported test release (no-link-release, 10k-test, live-test or the content-restricted variants of those tests).',
         'At most one existing traffic track.',
-        'The selected version belongs to this game and has state done.',
-        'Scoped track-edit permission, Live Test activation permission during Live Test, or approved-version activation permission plus an approved review.'
-      ], activationBackendChecks, {
+        'The selected version belongs to this game, has state done and is not already public.',
+        'Scoped track-edit permission, the matching Web Fit or Live Test permission, or approved-version activation permission plus an approved review.',
+        ...(requiresInspector ? [`Inspector must report PASSED for ${webFitChecks.join(', ')}.`] : [])
+      ], activation.backendChecks, {
+        ...activation.details,
         command: 'poki versions activate VERSION_ID --yes',
-        cached_review_status_is_advisory: !canActivateDirectly,
-        ...(activationPossibleCandidates.length === 0 ? {} : { possible_candidate_version_ids: activationPossibleCandidates })
+        cached_review_status_is_advisory: !canActivateDirectly
       }),
       playtest_requests_create: operationReadiness(playtest.candidates, playtestBlockers, [
         moderationRequirement,

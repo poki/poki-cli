@@ -84,7 +84,7 @@ function validateGameMutationData (data: Record<string, unknown>): void {
 // hidden by a resource collapsed to its identity, is unknown: reporting it as
 // `blocked` would state a condition the CLI never observed.
 const readinessStateFields: Readonly<Record<string, readonly string[]>> = {
-  games: ['approved', 'content_moderation_status', 'archived', 'content_metadata', 'team_id', 'team', 'uploader_id', 'uploader', 'tracks', 'versions', 'playtest_requests'],
+  games: ['approved', 'content_moderation_status', 'archived', 'content_metadata', 'team_id', 'team', 'tracks', 'versions', 'playtest_requests'],
   users: ['team_id', 'team'],
   game_versions: ['state', 'cached_latest_review_status', 'inspector_checklist'],
   playtest_requests: ['version_id', 'version']
