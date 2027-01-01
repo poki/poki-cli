@@ -13,7 +13,7 @@ import {
   applyAudienceInputDefaults,
   audienceInputFromFlags,
   audienceOrientations,
-  playerFitDeviceCategories,
+  playtestDeviceCategories,
   validateAudienceInput
 } from './audience-input'
 import {
@@ -41,21 +41,22 @@ import {
 
 // playtest-requests replace edits exactly the fields create accepts, so both
 // commands share one declaration rather than keeping a second copy in step.
-export const playtestRequestInput = mutationInputFields({
+const playtestRequestInput = mutationInputFields({
   recordings: 'recordings',
   deviceCategory: 'device_categories',
-  category: 'categories',
   orientation: 'orientation',
   newUsersOnly: 'new_users_only',
   normalTile: 'normal_tile'
 })
 
-export function playtestAudienceInputFromFlags (argv: Record<string, unknown>, defaults = false): Record<string, unknown> {
-  const device = argv.deviceCategory
-  return audienceInputFromFlags({
-    ...argv,
-    deviceCategory: device === 'any' ? [...playerFitDeviceCategories] : device
-  }, { defaults, multipleDevices: true })
+export async function resolvePlaytestRequestInput (argv: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return await resolveMutationInput(argv, playtestRequestInput, () => {
+    const data = audienceInputFromFlags(argv, { multipleDevices: true })
+    if (argv.recordings !== undefined) data.recordings = argv.recordings
+    if (argv.newUsersOnly !== undefined) data.new_users_only = argv.newUsersOnly
+    if (argv.normalTile !== undefined) data.normal_tile = argv.normalTile
+    return data
+  })
 }
 
 export function validatePlaytestRequestData (data: Record<string, unknown>): void {
@@ -69,12 +70,7 @@ export function validatePlaytestRequestData (data: Record<string, unknown>): voi
 }
 
 async function buildPlaytestRequestData (argv: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const data = await resolveMutationInput(argv, playtestRequestInput, () => ({
-    recordings: argv.recordings ?? 10,
-    ...playtestAudienceInputFromFlags(argv, true),
-    new_users_only: argv.newUsersOnly ?? false,
-    normal_tile: argv.normalTile ?? false
-  }))
+  const data = await resolvePlaytestRequestInput(argv)
   data.recordings ??= 10
   applyAudienceInputDefaults(data, { multipleDevices: true })
   data.new_users_only ??= false
@@ -96,9 +92,8 @@ export function withPlaytestRequestOptions (
       demandOption: requireVersion
     })
     .option('recordings', { describe: 'Number of recordings to request (1-10, default 10)', type: 'number' })
-    .option('device-category', { describe: 'Device audience', choices: ['any', ...playerFitDeviceCategories] })
+    .option('device-category', { describe: 'Device audience', choices: ['any', ...playtestDeviceCategories] })
     .option('orientation', { describe: 'Required screen orientation', choices: audienceOrientations })
-    .option('category', { describe: 'Numeric audience category ID; combined list at most 512 characters including commas; repeat for multiple categories', type: 'array', string: true })
     .option('new-users-only', { describe: 'Only recruit new users', type: 'boolean' })
     .option('normal-tile', { describe: 'Recruit through the normal game tile; requires a game thumbnail', type: 'boolean' })
 }

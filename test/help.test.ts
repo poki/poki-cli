@@ -549,11 +549,11 @@ void test('invalid inputs fail before HTTP with structured exit code 2 errors', 
   assert.match(parseToon(tooManyRecordings.stderr).error.message, /1 through 10/)
 
   const tooManyCategories = await runCli([
-    'player-fit-tests', 'create', '--game', 'game-1', '--version', 'version-1',
-    '--category', '1', '--category', '2', '--category', '3', '--category', '4', '--category', '5', '--category', '6'
+    'games', 'update', 'game-1', '--genre', '1',
+    '--category', '2', '--category', '3', '--category', '4', '--category', '5', '--category', '6', '--category', '7', '--category', '8', '--category', '9'
   ])
   assert.equal(tooManyCategories.code, 2)
-  assert.match(parseToon(tooManyCategories.stderr).error.message, /at most five/)
+  assert.match(parseToon(tooManyCategories.stderr).error.message, /at most eight/)
 })
 
 // Help is the discovery surface, so every invocation of it must emit a

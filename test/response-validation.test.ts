@@ -298,6 +298,7 @@ void test('replacement cancellation failures always require current-state inspec
         })
         return
       }
+      if (req.method === 'GET' && path === '/games/g/playtest-requests/validate-categories') return jsonApi(res, { valid: true })
       if (req.method === 'DELETE' && path === '/games/g/playtest-requests/R') {
         if (scenario === 'rejected') {
           jsonApi(res, { errors: [{ status: '404', title: 'Not found' }] }, 404)
@@ -369,6 +370,7 @@ void test('--raw validates mutation success documents and preserves non-atomic u
     const path = new URL(req.url ?? '/', 'http://localhost').pathname
     req.resume()
     if (req.method === 'GET' && path === '/games/g') return jsonApi(res, game)
+    if (req.method === 'GET' && path === '/games/g/playtest-requests/validate-categories') return jsonApi(res, { valid: true })
     if (req.method === 'DELETE' && path === '/games/g/playtest-requests/R') {
       res.writeHead(202)
       res.end()

@@ -85,6 +85,7 @@ void test('action-level errors recursively sanitize nested permission denials in
     }
     if (req.method === 'GET' && path === '/games/g/player_feedback_questions/Q') return permissionDenied(res)
     if (req.method === 'GET' && path === '/games/g') return jsonApi(res, playtestGame())
+    if (req.method === 'GET' && path === '/games/g/playtest-requests/validate-categories') return jsonApi(res, { valid: true })
     if (req.method === 'DELETE' && path === '/games/g/playtest-requests/R') {
       mutations.cancellations++
       res.writeHead(202)

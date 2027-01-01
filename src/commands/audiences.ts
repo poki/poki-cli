@@ -7,7 +7,7 @@ export function registerAudienceCommands (yargs: Argv): Argv {
   return yargs.command('audiences', 'Discover bundled Poki content-category names and IDs without API access', audiences => audiences
     .command('list', 'List bundled content-category names, IDs, and testing availability', list => withFormatOption(list)
       .option('testing-only', {
-        describe: 'Return only categories enabled for Playtest and Player Fit targeting',
+        describe: 'Return categories marked for testing in the bundled snapshot',
         type: 'boolean',
         default: false
       }), argv => {
@@ -25,8 +25,8 @@ export function registerAudienceCommands (yargs: Argv): Argv {
           refresh_requires_cli_update: true,
           usage: {
             games: '--genre ID --category ID',
-            playtest_requests: '--category ID',
-            player_fit_tests: '--category ID'
+            playtest_requests: 'Uses Game settings',
+            player_fit_tests: 'Uses Game settings'
           }
         }
       }, argv)

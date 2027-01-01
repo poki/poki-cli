@@ -1,6 +1,7 @@
 import { mediaKitAssetTypes } from '../media-kit'
 import { RESOURCE_API_TIME_ZONE } from '../timezones'
 
+export const testingAudienceDiscovery = 'The backend uses the main genre and additional categories saved in Game settings when a test starts. Change them with poki games update.'
 export const gameEngineInput = 'For a non-empty engine, select an exact name from poki games engines (2-32 lowercase letters, digits, or hyphens).'
 
 export type RelationshipResourceApiType =
@@ -54,7 +55,7 @@ const supplementalDetails: Record<string, {
   'games.tracks': { input_behavior: 'Not editable through games update. versions activate replaces the allocation with one public track, and the backend rejects activation while multiple tracks already exist. Weights within each track must total 100.' },
   'games.cached_median_download_size': { unit: 'bytes' },
   'games.content_moderation_status': { enum_values: ['pending', 'pass', 'fail', 'defer'] },
-  'games.categories': { interpretation: 'Use IDs from poki categories list. Include at least one additional genre and exclude the main genre. Other choices are mechanics, themes and modes.' },
+  'games.categories': { interpretation: 'Use IDs from poki categories list. Choose one to seven additional categories and exclude the main genre. Player Fit and Playtests use this selection together with the main genre.' },
   'versions.state': { enum_values: ['created', 'accepting', 'validating', 'uploading', 'processing', 'optimizing', 'done', 'error'] },
   'versions.cached_latest_review_status': { enum_values: ['pending', 'approved', 'rejected', 'closed'] },
   'version-activations.activated_at': { interpretation: 'Activation events are chronological point events, not interval boundaries. Split allocations and other track transitions may be absent, so adjacent events do not prove continuous version state.' },
@@ -71,11 +72,11 @@ const supplementalDetails: Record<string, {
   'playtest-recordings.metadata_json_url': { interpretation: 'Derived locally from the recording ID for list and get only for completed recordings (done or absent/null legacy state). In --raw output it is added to completed recording resource attributes objects rather than supplied by the API.' },
   'playtest-recordings.state': { enum_values: ['pending', 'encoding', 'done', 'canceled'] },
   'playtest-requests.device_categories': { interpretation: 'Nonempty, distinct array of mobile, desktop, and/or tablet.' },
-  'playtest-requests.categories': { interpretation: 'Numeric Poki content-category IDs; run poki audiences list --testing-only for the bundled categories enabled for test targeting.' },
+  'playtest-requests.categories': { interpretation: testingAudienceDiscovery },
   'playtest-requests.orientation': { enum_values: ['both', 'portrait', 'landscape'] },
   'playtest-requests.recordings': { unit: 'recordings' },
   'player-fit-tests.device_category': { enum_values: ['any', 'desktop', 'mobile'], interpretation: 'Mobile includes tablet devices; any selects all devices.' },
-  'player-fit-tests.categories': { interpretation: 'Numeric Poki content-category IDs; run poki audiences list --testing-only for the bundled categories enabled for test targeting.' },
+  'player-fit-tests.categories': { interpretation: testingAudienceDiscovery },
   'player-fit-tests.orientation': { enum_values: ['both', 'portrait', 'landscape'] },
   'player-fit-tests.status': {
     enum_values: ['running', 'completed', 'timed_out', 'stopped'],
@@ -276,7 +277,7 @@ export const playtestRequestsDocumentation: ResourceDocumentation = {
       field(`${device}_finished`, 'integer', 'computed read-only', `Completed ${device} recordings. Target minus finished includes unstarted and in-progress work.`)
     ]),
     field('device_categories', 'array<string>', 'create-only', 'Nonempty, distinct device selection: mobile, desktop, and/or tablet. --device-category any selects all three.'),
-    field('categories', 'string', 'create-only', 'Comma-separated numeric category IDs for audience targeting; at most 512 characters including commas.'),
+    field('categories', 'string', 'read-only', 'Category IDs from Game settings when this test started.'),
     field('orientation', 'string enum', 'create-only', 'Audience orientation: both, portrait, or landscape.'),
     field('new_users_only', 'boolean', 'create-only', 'Whether only users new to the game are eligible.'),
     field('normal_tile', 'boolean', 'create-only', 'Whether recruitment uses the normal game tile; requires a thumbnail.'),
@@ -298,7 +299,7 @@ export const playerFitTestsDocumentation: ResourceDocumentation = {
     field('game_id', 'string', 'create-only', 'ID of the game being tested.'),
     field('version_id', 'string', 'create-only', 'ID of the tested game version.'),
     field('device_category', 'string enum', 'create-only', 'Device audience: any, desktop, or mobile. Mobile includes tablets; defaults to any.'),
-    field('categories', 'string', 'create-only', 'Comma-separated numeric category IDs, with at most five categories and 512 characters including commas.'),
+    field('categories', 'string', 'read-only', 'Category IDs from Game settings when this test started.'),
     field('category_only', 'boolean', 'create-only', 'Whether recruitment is restricted to the selected categories.'),
     field('orientation', 'string enum', 'create-only', 'Audience orientation: both, portrait, or landscape.'),
     field('countries', 'string', 'create-only', 'Comma-separated uppercase two-letter country codes; at most 512 characters including commas.'),
