@@ -95,9 +95,10 @@ void test('games readiness still reports observed state when an unrelated game a
   assert.equal(document.data.game.track_count, 1)
 
   const activation = document.data.operations.versions_activate
-  assert.equal(activation.status, 'ready')
-  assert.equal(activation.ready, true)
-  assert.deepEqual(activation.candidate_version_ids, ['version-1'])
+  assert.equal(activation.status, 'blocked')
+  assert.equal(activation.ready, false)
+  assert.deepEqual(activation.candidate_version_ids, [])
+  assert.ok(activation.blockers.some((blocker: { code: string }) => blocker.code === 'NO_DONE_VERSION'))
 
   const playtest = document.data.operations.playtest_requests_create
   assert.equal(playtest.status, 'backend_check_required')
@@ -255,7 +256,7 @@ void test('games readiness reports only visible backend mutation conditions and 
   const activation = document.data.operations.versions_activate
   assert.equal(activation.status, 'blocked')
   assert.equal(activation.ready, false)
-  assert.deepEqual(activation.candidate_version_ids, ['version-1'])
+  assert.deepEqual(activation.candidate_version_ids, [])
   assert.ok(activation.blockers.some((blocker: { code: string }) => blocker.code === 'ACTIVE_VERSION_MULTIPLE_TRACKS'))
 
   const playtest = document.data.operations.playtest_requests_create
@@ -312,22 +313,42 @@ void test('readiness rejects an unreadable moderation status', async t => {
   assert.match(result.stderr, /games.content_moderation_status/)
 })
 
-void test('Live Test activation is limited to owned games in either Live Test release', () => {
+void test('Test activation requires the matching permission and Web Fit checks', () => {
   const game = { id: 'g', team_id: 't', content_moderation_status: 'pass', versions: [{ id: 'v', state: 'done' }] }
-  const activation = (release: string, team = 't', overrides = {}): { status: string, candidate_version_ids: string[] } => {
+  const activation = (release: string, team = 't', overrides = {}, permissions = ['can_activate_owned_live_test_versions']): { status: string, candidate_version_ids: string[] } => {
     const report = gameReadiness({ ...game, content_metadata: { release_status: release }, ...overrides },
-      { id: 'u', team_id: team }, ['can_activate_owned_live_test_versions'])
+      { id: 'u', team_id: team }, permissions)
     return (report.operations as Record<string, { status: string, candidate_version_ids: string[] }>).versions_activate
   }
   for (const release of ['live-test', 'live-test-with-content-restrictions']) {
     assert.equal(activation(release).status, 'ready')
     assert.deepEqual(activation(release).candidate_version_ids, ['v'])
     assert.equal(activation(release, 'other').status, 'blocked')
-    assert.equal(activation(release, 'other', { uploader_id: 'u' }).status, 'ready')
+    assert.equal(activation(release, 'other', { uploader_id: 'u' }).status, 'blocked')
     assert.equal(activation(release, 't', { content_moderation_status: 'pending' }).status, 'blocked')
     assert.equal(activation(release, 't', { tracks: [{}, {}] }).status, 'blocked')
   }
-  assert.equal(activation('10k-test').status, 'blocked')
+  const webFit = ['can_activate_owned_web_fit_versions']
+  const checklist = {
+    'sdk-basics-query-params-preserved': 'PASSED',
+    'sdk-basics-game-loading-finished': 'PASSED',
+    'sdk-basics-gameplay-start': 'PASSED',
+    'mobile-optimization-playable': 'PASSED'
+  }
+  const versions = [{ id: 'v', state: 'done', inspector_checklist: checklist }]
+  for (const release of ['10k-test', '10k-test-with-content-restrictions']) {
+    assert.equal(activation(release).status, 'blocked')
+    assert.equal(activation(release, 't', {}, webFit).status, 'backend_check_required')
+    assert.equal(activation(release, 't', { versions }, webFit).status, 'ready')
+    assert.equal(activation(release, 'other', { versions }, webFit).status, 'blocked')
+  }
+  const tracks = [{ track: 'public', version_id: 'live', weight: 100 }]
+  versions.push({ id: 'live', state: 'done', inspector_checklist: { ...checklist } })
+  checklist['mobile-optimization-playable'] = 'FAILED'
+  const blocked = activation('10k-test', 't', { versions, tracks }, webFit)
+  assert.equal(blocked.status, 'blocked')
+  assert.deepEqual(blocked.candidate_version_ids, [])
+  assert.deepEqual(activation('10k-test', 't', { versions, tracks }, [...webFit, 'can_edit_owned_game_tracks']).candidate_version_ids, ['v'])
   assert.equal(activation('full-release', 't', { approved: true }).status, 'blocked')
 })
 
