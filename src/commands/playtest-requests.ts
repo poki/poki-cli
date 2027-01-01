@@ -8,7 +8,7 @@ import { jsonApiDocument, unreadableFields, unreadableFieldsReport } from '../js
 import { isRecord } from '../json'
 import { writeStructured } from '../output'
 import { getProjectGameId } from '../project'
-import { playerFitDeviceCategories } from './audience-input'
+import { playtestDeviceCategories } from './audience-input'
 import { registerResourceDiscovery } from './resource-docs'
 import {
   gamePath,
@@ -20,20 +20,11 @@ import {
   requestTimeout,
   requireConfirmation,
   requireExpectedJsonApiResource,
-  resolveMutationInput,
   withDefaultGameOption,
   withGameMutationOptions,
   withListViewOptions
 } from './common'
-import { createPlaytestRequest, playtestAudienceInputFromFlags, playtestRequestInput, validatePlaytestRequestData, withPlaytestRequestOptions } from './playtests'
-
-function editFlags (argv: Record<string, unknown>): Record<string, unknown> {
-  const data: Record<string, unknown> = playtestAudienceInputFromFlags(argv)
-  if (argv.recordings !== undefined) data.recordings = argv.recordings
-  if (argv.newUsersOnly !== undefined) data.new_users_only = argv.newUsersOnly
-  if (argv.normalTile !== undefined) data.normal_tile = argv.normalTile
-  return data
-}
+import { createPlaytestRequest, resolvePlaytestRequestInput, validatePlaytestRequestData, withPlaytestRequestOptions } from './playtests'
 
 function asObjectArray (value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value) ? value.filter(isRecord) : []
@@ -166,7 +157,7 @@ export function registerPlaytestRequestCommands (yargs: Argv, api: ApiClient): A
     })
     .command('replace <request-id>', 'Cancel an active request and create a replacement; this operation is not atomic', edit => withPlaytestRequestOptions(edit, projectGameId, false, { nonAtomic: true })
       .positional('request-id', { describe: 'Active playtest request ID to replace', type: 'string', demandOption: true }), async argv => {
-      const overrides = await resolveMutationInput(argv, playtestRequestInput, () => editFlags(argv))
+      const overrides = await resolvePlaytestRequestInput(argv)
       if (argv.version === undefined) requireChanges(overrides)
 
       requireConfirmation(argv, 'Replacing a playtest request')
@@ -197,11 +188,10 @@ export function registerPlaytestRequestCommands (yargs: Argv, api: ApiClient): A
       const replacement: Record<string, unknown> = {
         // Targets minus finished includes both unstarted and in-progress work.
         // Retain the legacy count fallback for older API responses.
-        recordings: playerFitDeviceCategories.some(device => current[`${device}_target`] !== undefined)
-          ? playerFitDeviceCategories.reduce((total, device) => total + Math.max(0, Number(current[`${device}_target`] ?? 0) - Number(current[`${device}_finished`] ?? 0)), 0)
+        recordings: playtestDeviceCategories.some(device => current[`${device}_target`] !== undefined)
+          ? playtestDeviceCategories.reduce((total, device) => total + Math.max(0, Number(current[`${device}_target`] ?? 0) - Number(current[`${device}_finished`] ?? 0)), 0)
           : Number(current.recordings ?? 0) + Number(current.pending ?? 0),
-        device_categories: current.device_categories ?? [...playerFitDeviceCategories],
-        categories: current.categories ?? '',
+        device_categories: current.device_categories ?? [...playtestDeviceCategories],
         orientation: current.orientation ?? 'both',
         new_users_only: current.new_users_only ?? false,
         normal_tile: current.normal_tile ?? false,
@@ -219,12 +209,22 @@ export function registerPlaytestRequestCommands (yargs: Argv, api: ApiClient): A
       }
       const deletePath = gamePath(gameID, 'playtest-requests', argv.requestId)
       const createPath = gamePath(gameID, 'playtest-requests')
+      const check = await api.request({
+        path: gamePath(gameID, 'playtest-requests', 'validate-categories'),
+        accept: 'application/json',
+        timeoutMs: requestTimeout(argv)
+      })
+      if (check.status !== 200 || !isRecord(check.body) || check.body.valid !== true || 'errors' in check.body) {
+        throw new CliError('INVALID_API_RESPONSE', 'The API did not confirm Playtest category eligibility. The original request was not cancelled.', 5)
+      }
+
       if (argv.dryRun === true) {
         render({
           dry_run: true,
           contacted_api: true,
           validation: {
             scope: 'local_input_and_current_resource_state',
+            categories_validated: true,
             local_input_validated: true,
             backend_mutation_validated: false,
             mutation_permissions_validated: false,

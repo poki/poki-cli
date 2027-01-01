@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
+import { createServer, type ServerResponse } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -139,7 +139,7 @@ void test('resource commands use the expected routes, normalized output, and mut
   assert.equal(fitDocument.data.attributes.target_gameplays, 500)
   assert.equal(fitDocument.data.attributes.version_id, 'version-1')
   assert.equal(fitDocument.data.attributes.device_category, 'any')
-  for (const field of ['device_categories', 'test_version', 'target_count']) {
+  for (const field of ['categories', 'device_categories', 'test_version', 'target_count']) {
     assert.equal(fitDocument.data.attributes[field], undefined, field)
   }
 
@@ -254,7 +254,7 @@ function gameWithPlaytestRequests (gameId = 'game-1'): Record<string, unknown> {
           desktop_finished: 2,
           tablet_finished: 1,
           device_categories: ['mobile', 'desktop', 'tablet'],
-          categories: '',
+          categories: '99',
           orientation: 'both',
           new_users_only: false,
           normal_tile: false
@@ -300,6 +300,7 @@ void test('game-scoped commands route via the project game by default and via ex
       jsonApi(res, gameWithPlaytestRequests())
       return
     }
+    if (req.method === 'GET' && url.pathname === '/games/game-1/playtest-requests/validate-categories') return jsonApi(res, { valid: true })
     if (req.method === 'DELETE' && url.pathname.startsWith('/games/game-1/playtest-requests/')) {
       res.writeHead(202)
       res.end()
@@ -556,12 +557,12 @@ void test('mutation adapters build constrained JSON:API documents and enforce de
 
   const categoryUpdate = await runCli([
     'games', 'update', 'game-1',
-    '--genre', '1', '--category', '2', '--category', '11',
+    '--genre', '1', '--category', '2', '--category', '11', '--category', '12', '--category', '13', '--category', '14', '--category', '15', '--category', '16',
     '--format', 'json'
   ], { env })
   assert.equal(categoryUpdate.code, 0, categoryUpdate.stderr)
   const categoryGameUpdate = bodies.get('PATCH /games/game-1') as unknown as { data: { attributes: Record<string, unknown> } }
-  assert.deepEqual(categoryGameUpdate.data.attributes, { genre: 1, categories: '2,11' })
+  assert.deepEqual(categoryGameUpdate.data.attributes, { genre: 1, categories: '2,11,12,13,14,15,16' })
 
   const adminUpdate = await runCli([
     'games', 'update', 'game-1', '--data', '{"approved":true}', '--format', 'json'
@@ -585,7 +586,6 @@ void test('mutation adapters build constrained JSON:API documents and enforce de
     recordings: 10,
     device_categories: ['mobile', 'desktop', 'tablet'],
     orientation: 'both',
-    categories: '',
     new_users_only: false,
     normal_tile: false,
     game_id: 'game-1',
@@ -894,6 +894,14 @@ void test('per-group local validation rejects bad input before any HTTP request'
 
   const failures: Array<{ args: string[], message: RegExp }> = [
     { args: ['game-events', 'create', '--game', 'game-1', '--category', 'progress', '--action', 'what'], message: /description must be a string/ },
+    { args: ['playtest-requests', 'create', '--game', 'game-1', '--version', 'version-1', '--category', '2'], message: /category/ },
+    { args: ['playtest-requests', 'replace', 'request-1', '--game', 'game-1', '--yes', '--category', '2'], message: /category/ },
+    { args: ['player-fit-tests', 'create', '--game', 'game-1', '--version', 'version-1', '--category', '2'], message: /category/ },
+    { args: ['games', 'update', 'game-1', '--data', '{"categories":"2,3,4,5,6,7,8,9"}'], message: /at most eight/ },
+    { args: ['games', 'update', 'game-1', '--category'], message: /category/ },
+    ...[['playtest-requests', 'create', '--version', 'v'], ['playtest-requests', 'replace', 'request-1'], ['player-fit-tests', 'create', '--version', 'v']].map(command => ({
+      args: [...command, '--game', 'game-1', '--data', '{"categories":"2"}'], message: /Unsupported field/
+    })),
     { args: ['reviews', 'request', '--game', 'game-1', '--version', 'version-1'], message: /developer_notes is required/ },
     { args: ['versions', 'update', 'version-1', '--game', 'game-1', '--label', 'x'.repeat(257)], message: /label must contain at most 256 UTF-8 bytes/ }
   ]
@@ -921,6 +929,13 @@ void test('per-group local validation rejects bad input before any HTTP request'
   assert.equal(requests, 0)
 })
 
+function respondToReplacementGet (url: string | undefined, res: ServerResponse): void {
+  if (url === '/games/game-1') return jsonApi(res, gameWithPlaytestRequests())
+  if (url === '/games/game-1/playtest-requests/validate-categories') return jsonApi(res, { valid: true })
+  res.writeHead(404)
+  res.end()
+}
+
 void test('playtest request replacement validates then cancels and recreates with merged settings', async t => {
   const operations: string[] = []
   let replacementBody: Record<string, unknown> | undefined
@@ -936,10 +951,7 @@ void test('playtest request replacement validates then cancels and recreates wit
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   const { env } = await apiHarness(t, async (req, res) => {
     operations.push(`${req.method ?? ''} ${req.url ?? ''}`)
-    if (req.method === 'GET' && req.url === '/games/game-1') {
-      jsonApi(res, gameWithPlaytestRequests())
-      return
-    }
+    if (req.method === 'GET') return respondToReplacementGet(req.url, res)
     if (req.method === 'DELETE' && req.url === '/games/game-1/playtest-requests/request-1') {
       res.writeHead(202)
       res.end()
@@ -954,23 +966,13 @@ void test('playtest request replacement validates then cancels and recreates wit
     res.end()
   }, 'request-edit')
 
-  for (const input of [
-    ['--category', '1'.repeat(513)],
-    ['--data', JSON.stringify({ categories: Array(257).fill('1').join(',') })]
-  ]) {
-    const rejected = await runCli(['playtest-requests', 'replace', 'request-1', '--game', 'game-1', ...input, '--yes', '--format', 'json'], { env })
-    assert.equal(rejected.code, 2, rejected.stderr)
-    assert.match(JSON.parse(rejected.stderr).error.message, /512 characters/)
-    assert.deepEqual(operations, ['GET /games/game-1'])
-    operations.length = 0
-  }
-
   const preview = await runCli(['playtest-requests', 'replace', 'request-1', '--game', 'game-1', '--orientation', 'portrait', '--dry-run', '--format', 'json'], { env })
   assert.equal(preview.code, 0, preview.stderr)
-  assert.deepEqual(operations, ['GET /games/game-1'])
+  assert.deepEqual(operations, ['GET /games/game-1', 'GET /games/game-1/playtest-requests/validate-categories'])
   const previewDocument = JSON.parse(preview.stdout)
   assert.equal(previewDocument.dry_run, true)
   assert.equal(previewDocument.contacted_api, true)
+  assert.equal(previewDocument.validation.categories_validated, true)
   assert.equal(previewDocument.validation.scope, 'local_input_and_current_resource_state')
   assert.equal(previewDocument.validation.resource_state_validated, true)
   assert.equal(previewDocument.validation.backend_mutation_validated, false)
@@ -983,10 +985,12 @@ void test('playtest request replacement validates then cancels and recreates wit
   assert.equal(result.code, 0, result.stderr)
   assert.deepEqual(operations, [
     'GET /games/game-1',
+    'GET /games/game-1/playtest-requests/validate-categories',
     'DELETE /games/game-1/playtest-requests/request-1',
     'POST /games/game-1/playtest-requests'
   ])
   const attributes = (replacementBody as unknown as { data: { attributes: Record<string, unknown> } }).data.attributes
+  assert.equal(attributes.categories, undefined)
   assert.equal(attributes.recordings, 5)
   assert.deepEqual(attributes.device_categories, ['mobile', 'desktop', 'tablet'])
   assert.equal(attributes.device_category, undefined)
@@ -1009,10 +1013,28 @@ void test('playtest request replacement validates then cancels and recreates wit
   assert.equal(rawResult.code, 0, rawResult.stderr)
   assert.deepEqual(operations, [
     'GET /games/game-1',
+    'GET /games/game-1/playtest-requests/validate-categories',
     'DELETE /games/game-1/playtest-requests/request-1',
     'POST /games/game-1/playtest-requests'
   ])
   assert.deepEqual(JSON.parse(rawResult.stdout), rawReplacementResponse)
+})
+
+void test('replacement stops before cancellation unless the API confirms the game categories', async t => {
+  const operations: string[] = []
+  let status = 422
+  const { env } = await apiHarness(t, (req, res) => {
+    operations.push(`${req.method ?? ''} ${req.url ?? ''}`)
+    if (req.url === '/games/game-1') return jsonApi(res, gameWithPlaytestRequests())
+    jsonApi(res, status === 200 ? { valid: 'true' } : { errors: [{ status: String(status) }] }, status)
+  }, 'replacement-categories')
+
+  for (status of [422, 404, 200]) {
+    const result = await runCli(['playtest-requests', 'replace', 'request-1', '--game', 'game-1', '--recordings', '4', '--yes', '--format', 'json'], { env })
+    assert.equal(result.code, status === 200 ? 5 : 4, result.stderr)
+    assert.deepEqual(operations, ['GET /games/game-1', 'GET /games/game-1/playtest-requests/validate-categories'])
+    operations.length = 0
+  }
 })
 
 void test('playtest request replacement validates the raw game identity before cancellation', async t => {
@@ -1044,10 +1066,7 @@ void test('playtest request replacement preserves recovery when cancellation out
     let posts = 0
     let deletes = 0
     const { env } = await apiHarness(t, (req, res) => {
-      if (req.method === 'GET') {
-        jsonApi(res, gameWithPlaytestRequests())
-        return
-      }
+      if (req.method === 'GET') return respondToReplacementGet(req.url, res)
       if (req.method === 'POST') {
         posts++
         jsonApi(res, { data: { type: 'playtest_requests', id: 'must-not-be-created' } }, 201)
@@ -1102,10 +1121,7 @@ void test('playtest request replacement preserves recovery when cancellation out
 
 void test('playtest request replacement requires state inspection after an uncertain POST failure', async t => {
   const { env } = await apiHarness(t, (req, res) => {
-    if (req.method === 'GET') {
-      jsonApi(res, gameWithPlaytestRequests())
-      return
-    }
+    if (req.method === 'GET') return respondToReplacementGet(req.url, res)
     if (req.method === 'DELETE') {
       res.writeHead(202)
       res.end()
@@ -1138,10 +1154,7 @@ void test('playtest request replacement reports a definite 4xx rejection and exe
   let postAttempts = 0
   let deletes = 0
   const { env } = await apiHarness(t, (req, res) => {
-    if (req.method === 'GET') {
-      jsonApi(res, gameWithPlaytestRequests())
-      return
-    }
+    if (req.method === 'GET') return respondToReplacementGet(req.url, res)
     if (req.method === 'DELETE') {
       deletes++
       res.writeHead(202)
@@ -1176,10 +1189,7 @@ void test('playtest request replacement reports a definite 4xx rejection and exe
 
 void test('playtest request replacement treats a malformed successful response as outcome unknown', async t => {
   const { env } = await apiHarness(t, (req, res) => {
-    if (req.method === 'GET') {
-      jsonApi(res, gameWithPlaytestRequests())
-      return
-    }
+    if (req.method === 'GET') return respondToReplacementGet(req.url, res)
     if (req.method === 'DELETE') {
       res.writeHead(202)
       res.end()
@@ -1320,7 +1330,7 @@ void test('Player Fit creation uses the current API audience and target fields',
       const attributes = JSON.parse(result.stdout).request.body.data.attributes
       assert.equal(attributes.device_category, device)
       assert.equal(attributes.target_gameplays, 500)
-      for (const field of ['device_categories', 'test_version', 'target_count']) {
+      for (const field of ['categories', 'device_categories', 'test_version', 'target_count']) {
         assert.equal(attributes[field], undefined, field)
       }
     }
@@ -1380,8 +1390,6 @@ void test('mutation text limits accept Unicode boundaries and reject oversized f
       invalid: 'é'.repeat(5001),
       limit: '10000 UTF-8 bytes'
     },
-    { command: ['playtest-requests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
-    { command: ['player-fit-tests', 'create', '--version', 'v'], flag: '--category', field: 'categories', valid: '1'.repeat(512), invalid: '1'.repeat(513), limit: '512 characters' },
     { command: ['games', 'update', 'g'], flag: '--suggested-description', field: 'suggested_description', valid: '  ' + '😀'.repeat(4096) + '  ', invalid: '😀'.repeat(4097), limit: '4096 characters' },
     ...[
       ['play-store-url', 'play_store_url', 'https://play.google.com/store/apps/details?id=app&x='],

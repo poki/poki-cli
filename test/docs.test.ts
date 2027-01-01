@@ -91,7 +91,7 @@ void test('multi-request command contracts include every route and conditional p
     },
     {
       path: ['playtest-requests', 'replace'],
-      network: ['GET /games/:gameID', 'DELETE /games/:gameID/playtest-requests/:requestID', 'POST /games/:gameID/playtest-requests'],
+      network: ['GET /games/:gameID', 'GET /games/:gameID/playtest-requests/validate-categories', 'DELETE /games/:gameID/playtest-requests/:requestID', 'POST /games/:gameID/playtest-requests'],
       permissions: ['can_read_owned_games', 'can_edit_owned_playtests']
     },
     {
@@ -122,7 +122,7 @@ void test('server-backed field corrections stay explicit for agents', () => {
   assert.equal(resourceFieldDetails(gamesDocumentation, 'thumbnail'), undefined)
   assert.match(resourceFieldDetails(gamesDocumentation, 'annotations')?.input_behavior ?? '', /only engine.*preserves/i)
   assert.match(resourceFieldDetails(gamesDocumentation, 'genre')?.details ?? '', /main genre ID/i)
-  assert.match(resourceFieldDetails(gamesDocumentation, 'categories')?.interpretation ?? '', /additional genre/i)
+  assert.match(resourceFieldDetails(gamesDocumentation, 'categories')?.interpretation ?? '', /one to seven additional categories/i)
   assert.equal(commandSpec(['games', 'update'])?.options?.find(option => option.name === '--category')?.repeatable, true)
 
   assert.match(resourceFieldDetails(gameEventsDocumentation, 'category')?.details ?? '', /Frontend Category.*backend.*category/i)

@@ -1,6 +1,6 @@
 import { addABTestCommandSpecs, addWebFitTestCommandSpecs } from './command-groups/ab-tests'
 import { addMediaKitCommandSpecs } from './command-groups/media-kit'
-import { resourceDocumentations } from './resources'
+import { resourceDocumentations, testingAudienceDiscovery } from './resources'
 import { ANALYTICS_TIME_ZONE, RESOURCE_API_TIME_ZONE } from '../timezones'
 import { tableCatalog } from '../data/catalog'
 import { dataRecipes } from '../data/examples'
@@ -208,7 +208,6 @@ const bundledProvenance = {
 
 const specs: CommandSpec[] = []
 
-const TESTING_AUDIENCE_DISCOVERY = 'Discover targetable bundled IDs with poki audiences list --testing-only.'
 // Shared by the commands that emulate a singular GET over a filtered
 // collection request.
 const COLLECTION_GET_BEHAVIOR = 'The CLI verifies that the filtered response contains the requested ID. For paginated collections it follows an authoritative same-origin next link even after an empty filtered page, or scans remaining bounded pages if the server ignored the filter; non-paginated collections already return the complete matching set.'
@@ -328,7 +327,7 @@ const commandSpecBuilder: CommandSpecBuilder = {
   outputOptions,
   requestMutationOptions,
   requestOptions,
-  testingAudienceDiscovery: TESTING_AUDIENCE_DISCOVERY,
+  testingAudienceDiscovery,
   timeoutOption,
   uploadMutationOptions,
   waitOptions,
@@ -730,7 +729,7 @@ export function shapesDocument (): Record<string, unknown> {
       single_request: '{dry_run: true, contacted_api: false, validation: {scope: local_input_only, local_input_validated: true, backend_mutation_validated: false, mutation_permissions_validated: false, resource_state_validated: false}, executable: unknown, request: {method, path, body?}, risk, destructive, non_atomic, side_effects[]}',
       multi_request: 'playtest-requests replace previews the ordered operations as requests[] instead of request.',
       validation: 'A normal dry-run proves only that local parsing and implemented local constraints passed. It cannot prove backend acceptance, mutation permission, current resource state, or every server constraint; executable therefore remains unknown.',
-      network_exception: 'playtest-requests replace first reads the current game, so contacted_api and resource_state_validated are true, but its DELETE and POST are still not sent or backend-validated.',
+      network_exception: 'playtest-requests replace reads the current game and validates the current Game settings categories, so contacted_api and resource_state_validated are true, but its DELETE and POST are still not sent or backend-validated.',
       risk_semantics: 'risk mirrors the documented classification from poki help; the destructive and non_atomic booleans describe the resolved invocation.',
       auth_logout: '{operation: "delete_saved_oauth_credentials", dry_run: true}'
     },
@@ -832,7 +831,7 @@ export function workflowsDocument (): Record<string, unknown> {
       event_keys: "Query dbt_p4d_game_events_funnel_v2.event and pass each value verbatim to --event. Communicate keys in frontend terms as Category^What^Action; the analytics model builds that order from backend fields category^action^label. The empty frontend Action form still ends in '^'.",
       funnel_hashes: 'Query dbt_p4d_game_events_funnel_v2.event_hash through toString, or through groupUniqArray(toString(event_hash)) for distinct values. Reuse the emitted decimal strings verbatim in ["prefix_hashes", "has_any_int64", ["..."]]; signed 64-bit hashes can exceed JavaScript safe-integer precision, so never parse or write them as numbers.',
       game_categories: 'For games update, choose --genre and --category IDs from poki categories list.',
-      category_ids: 'For Playtest and Player Fit targeting, use numeric IDs from poki audiences list --testing-only.'
+      category_ids: testingAudienceDiscovery
     },
     reporting: {
       steps: [

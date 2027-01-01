@@ -201,6 +201,7 @@ export function gameReadiness (
         'The selected version belongs to this game.',
         'No active Playtest request exists for the selected version.',
         `Inspector must report PASSED for ${playtestChecks.join(', ')}.`,
+        'Categories saved in Game settings for games without a release status or with not-released or no-link-release status.',
         'Scoped playtest edit permission.'
       ], [...playtestBackendChecks, ...playtest.backendChecks], { ...playtest.details, command: 'poki playtest-requests create --version VERSION_ID', active_request_visibility_complete: activeRequestVisibilityComplete, visible_active_request_version_ids: [...visibleActiveRequestVersions] }),
       player_fit_tests_create: operationReadiness(playerFit.candidates, playerFitBlockers, [
@@ -208,6 +209,7 @@ export function gameReadiness (
         'The game is not archived.',
         'The selected version belongs to this game.',
         `Inspector must report PASSED for ${playerFitChecks.join(', ')}.`,
+        'Categories saved in Game settings.',
         'Scoped Player Fit edit permission.'
       ], playerFit.backendChecks, { ...playerFit.details, command: 'poki player-fit-tests create --version VERSION_ID' })
     }

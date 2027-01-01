@@ -69,10 +69,13 @@ function validateGameMutationData (data: Record<string, unknown>): void {
     throw inputError('genre must be a positive integer ID from poki categories list.')
   }
   if (data.categories !== undefined) {
-    if (typeof data.categories !== 'string' || data.categories.split(',').some(id => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+    const categories = typeof data.categories === 'string' ? data.categories.split(',') : undefined
+    if (categories === undefined || categories.some(id => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
       throw inputError('categories must be a comma-separated list of positive integer IDs from poki categories list.')
     }
-    if (data.categories.split(',').includes(String(data.genre))) throw inputError('Exclude the main genre from additional categories.')
+    const ids = new Set(categories)
+    if (ids.size > 7) throw inputError('Choose at most eight categories including the main genre.')
+    if (ids.has(String(data.genre))) throw inputError('Exclude the main genre from additional categories.')
   }
   if (data.privacy_policy_url !== undefined) {
     if (typeof data.privacy_policy_url !== 'string') throw inputError('privacy_policy_url must be a string.')
@@ -155,7 +158,8 @@ function withGameFieldOptions (yargs: Argv): Argv {
     })
     .option('genre', { describe: 'Main genre ID from poki categories list', type: 'number' })
     .option('category', {
-      describe: 'Additional category ID, repeat for multiple categories including at least one other genre',
+      describe: 'Additional category ID, repeat for one to seven distinct categories',
+      requiresArg: true,
       type: 'array',
       string: true
     })

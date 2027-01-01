@@ -10,7 +10,6 @@ import {
   applyAudienceInputDefaults,
   audienceInputFromFlags,
   audienceOrientations,
-  CategoryLimit,
   deviceCategories,
   validateAudienceInput
 } from './audience-input'
@@ -35,12 +34,10 @@ import {
 
 const createInput = mutationInputFields({
   deviceCategory: 'device_category',
-  category: 'categories',
   categoryOnly: 'category_only',
   orientation: 'orientation',
   country: 'countries'
 })
-const categoryLimit: CategoryLimit = { max: 5, message: 'Player Fit tests support at most five categories.' }
 
 function countriesValue (value: unknown): string {
   const values = asStrings(value) ?? []
@@ -51,7 +48,7 @@ function countriesValue (value: unknown): string {
 }
 
 function validateCreateData (data: Record<string, unknown>): void {
-  validateAudienceInput(data, { categoryLimit })
+  validateAudienceInput(data)
   if (typeof data.countries !== 'string') throw inputError('countries must be a comma-separated list of uppercase two-letter country codes.')
   const countries = data.countries
   if (countries !== '' && !/^[A-Z]{2}(,[A-Z]{2})*$/.test(countries)) {
@@ -79,12 +76,11 @@ export function registerPlayerFitTestCommands (yargs: Argv, api: ApiClient): Arg
       .option('version', { describe: 'Version ID to test', type: 'string', demandOption: true })
       .option('device-category', { describe: 'Device audience (default: any; mobile includes tablets)', choices: deviceCategories, type: 'string' })
       .option('orientation', { describe: 'Required screen orientation', choices: audienceOrientations })
-      .option('category', { describe: 'Numeric category ID; combined list at most 512 characters including commas; repeat up to five times', type: 'array', string: true })
       .option('category-only', { describe: 'Restrict recruitment to the selected categories', type: 'boolean' })
       .option('country', { describe: 'Uppercase two-letter country code; combined list at most 512 characters including commas; repeat for multiple countries', type: 'array', string: true }), async argv => {
       const data = await resolveMutationInput(argv, createInput, () => ({
-        ...audienceInputFromFlags(argv, { defaults: true, categoryLimit }),
-        category_only: argv.categoryOnly ?? false,
+        ...audienceInputFromFlags(argv),
+        category_only: argv.categoryOnly,
         countries: countriesValue(argv.country)
       }))
       applyAudienceInputDefaults(data)
