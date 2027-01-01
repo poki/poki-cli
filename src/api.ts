@@ -1,4 +1,5 @@
 import { isRecord } from './json'
+import { INSPECTOR_URL } from './inspector'
 import { mediaKitUploadFailures } from './media-kit'
 import { decodeBearerCredentials, readStoredAuth, refreshStoredAuth } from './auth'
 import { Config } from './config'
@@ -39,6 +40,31 @@ export interface ApiClientDependencies {
   readAuth: () => Config | undefined
   refreshAuth: (config: Config, signal?: AbortSignal) => Promise<Config>
   beforeFirstRequest: () => Promise<void>
+}
+
+// Inspector checklist failures share the generic conflict code.
+const inspectorChecks = new Set([
+  'Open this version in Inspector and start gameplay to verify that the game preserves URL query parameters.',
+  'Call gameplayStart() when gameplay starts and verify it in Inspector.',
+  'Call gameLoadingFinished() when the game finishes loading and verify it in Inspector.',
+  'Verify in Inspector that the game is playable on mobile.'
+])
+
+const inspectorHint = 'AI agents: Read each required check’s description and play this version in Inspector. An enabled checkbox alone does not prove correct timing. ' +
+  'Compare the Event Log with what was on screen when each call fired. Check the gameLoadingFinished() screenshot for a game ready for interaction. ' +
+  'Verify that gameplayStart() coincides with starting or resuming play and gameplayStop() with pausing or ending play. ' +
+  'Report the evidence for each check. Leave unverified checks unchecked. Never mark a check as passed just to unblock a test or release.'
+
+function inspectorHintForVersion (body: unknown): string {
+  if (!isRecord(body)) return inspectorHint
+  const attributes = isRecord(body.data) && isRecord(body.data.attributes) ? body.data.attributes : body
+  const { tracks } = attributes
+  const target = Array.isArray(tracks) && tracks.length === 1 && isRecord(tracks[0]) ? tracks[0] : attributes
+  const versionID = target.version_id
+  if (typeof versionID !== 'string' || versionID.trim() === '') return inspectorHint
+  const link = new URL(INSPECTOR_URL)
+  link.searchParams.set('game', `poki-${versionID}`)
+  return `${inspectorHint} Inspector: ${link.href}`
 }
 
 export function apiResponseError (status: number, body: unknown, headers: Headers, request: ApiRequest): CliError {
@@ -124,6 +150,7 @@ export function apiResponseError (status: number, body: unknown, headers: Header
     retryable: transient && retrySafe,
     requestId: headers.get('x-request-id') ?? headers.get('x-cloud-trace-context') ?? undefined,
     retryAfter: headers.get('retry-after') ?? undefined,
+    ...(status === 409 && inspectorChecks.has(message) ? { hint: inspectorHintForVersion(request.body) } : {}),
     ...(unknownGameEngine ? { hint: 'Run `poki games engines` and use an exact name from the list in your update.' } : {}),
     ...(status === 403 && firstErrorCode === 'content-moderation-required'
       ? { hint: 'This operation requires content moderation to pass for an unapproved game. Inspect content_moderation_status with `poki games get GAME_ID`. Pending, fail, defer, and missing status block restricted operations. Wait for moderation or address the review feedback before retrying; ordinary version uploads remain available.' }
